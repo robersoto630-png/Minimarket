@@ -41,7 +41,7 @@
 </head>
 <body>
 
-  <div class="version-badge">Versión: v3.13</div>
+  <div class="version-badge">Versión: v3.14</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -629,6 +629,38 @@
       setTimeout(() => cargarDatosBD(false), 1000);
     }
 
+    function esDispositivoMovil() {
+      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    }
+
+    function generarTextoTicketPlano(venta, tipoComprobante, serieFacturaTxt, rucEmpresa) {
+      let lineas = [];
+      lineas.push("MINIMARKET POS PRO");
+      lineas.push("RUC: " + rucEmpresa);
+      lineas.push("Av. Principal 123 - Lima");
+      lineas.push("AUTORIZADO POR SUNAT");
+      lineas.push("--------------------------------");
+      lineas.push(tipoComprobante === "2" ? "FACTURA ELECTRONICA" : "BOLETA DE VENTA ELECTRONICA");
+      lineas.push(tipoComprobante === "2" ? serieFacturaTxt : "Nro: " + venta.idVenta);
+      lineas.push("Fecha: " + venta.fecha);
+      lineas.push("Cajero: " + venta.cajero);
+      lineas.push("--------------------------------");
+
+      venta.items.forEach(i => {
+        let venc = i.fechaVencimiento ? " (Venc:" + i.fechaVencimiento + ")" : "";
+        lineas.push(`${i.cantidad} x ${i.descripcion}${venc}`);
+        lineas.push(`  S/ ${Number(i.precioUnitario).toFixed(2)} c/u -> S/ ${Number(i.total).toFixed(2)}`);
+      });
+
+      lineas.push("--------------------------------");
+      lineas.push("METODO PAGO: " + venta.metodoPago);
+      lineas.push("TOTAL A PAGAR: S/ " + Number(venta.total).toFixed(2));
+      lineas.push("--------------------------------");
+      lineas.push("Gracias por su compra!");
+      lineas.push("\n\n");
+      return lineas.join("\n");
+    }
+
     function imprimirUltimoComprobante() {
       if (!ultimaVentaRegistrada) return alert("No hay ninguna venta registrada recientemente en esta sesión.");
       
@@ -646,23 +678,61 @@
         if (!serieFacturaTxt) return;
       }
 
-      let ventanaImpresion = window.open('', '_blank', 'width=350,height=600');
+      if (esDispositivoMovil()) {
+        let destinoMovil = prompt(
+          "Modo de impresión en celular:\n1. Enviar directo a app Thermer\n2. Vista ticketera térmica 58mm en Chrome\n3. Vista ticketera térmica 80mm en Chrome",
+          "1"
+        );
+        if (destinoMovil === "1") {
+          const textoTicket = generarTextoTicketPlano(ultimaVentaRegistrada, tipoComprobante, serieFacturaTxt, rucEmpresa);
+          const intentUrl = "intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.TEXT=" +
+            encodeURIComponent(textoTicket) + ";package=thermer.app;end";
+          window.location.href = intentUrl;
+          return;
+        }
+        var anchoTicketera = (destinoMovil === "3") ? "80mm" : "58mm";
+        var anchoPx = (destinoMovil === "3") ? 380 : 220;
+        var tamFuente = (destinoMovil === "3") ? "12px" : "10px";
+      } else {
+        var anchoTicketera = "58mm";
+        var anchoPx = 220;
+        var tamFuente = "10px";
+      }
+
+      let ventanaImpresion = window.open('', '_blank', `width=${anchoPx + 40},height=600`);
+      if (!ventanaImpresion) {
+        return alert("El navegador bloqueó la ventana emergente. Permite popups para este sitio o usa Thermer.");
+      }
+
       let htmlContenido = `
         <html>
         <head>
           <title>Comprobante Electrónico</title>
           <style>
-            body { font-family: 'Courier New', Courier, monospace; font-size: 12px; width: 280px; margin: 0 auto; background: white; color: black; }
+            @page { size: ${anchoTicketera} auto; margin: 2mm; }
+            * { box-sizing: border-box; }
+            body {
+              font-family: 'Courier New', Courier, monospace;
+              font-size: ${tamFuente};
+              width: ${anchoTicketera};
+              max-width: ${anchoPx}px;
+              margin: 0 auto;
+              padding: 4px;
+              background: white;
+              color: black;
+              word-wrap: break-word;
+            }
             .text-center { text-align: center; }
             .text-right { text-align: right; }
-            hr { border: dashed 1px #000; }
+            h3, h4, p { margin: 4px 0; }
+            hr { border: none; border-top: dashed 1px #000; margin: 6px 0; }
             table { width: 100%; border-collapse: collapse; }
-            th, td { font-size: 11px; padding: 2px 0; }
+            th, td { font-size: ${tamFuente}; padding: 2px 0; vertical-align: top; }
           </style>
         </head>
         <body>
           <div class="text-center">
-            <img src="${logoSrc}" style="max-width: 100px; height: auto;" onerror="this.style.display='none'"/>
+            <img src="${logoSrc}" style="max-width: 80px; height: auto;" onerror="this.style.display='none'"/>
             <h3>MINIMARKET POS PRO</h3>
             <p>RUC: ${rucEmpresa}<br>Av. Principal 123 - Lima<br><b>AUTORIZADO POR SUNAT</b></p>
             <hr>
@@ -683,8 +753,8 @@
             <td colspan="2">${i.cantidad} x ${i.descripcion} ${i.fechaVencimiento ? '(Venc: ' + i.fechaVencimiento + ')' : ''}</td>
           </tr>
           <tr>
-            <td>S/. ${i.precioUnitario.toFixed(2)} c/u</td>
-            <td class="text-right">S/. ${i.total.toFixed(2)}</td>
+            <td>S/. ${Number(i.precioUnitario).toFixed(2)} c/u</td>
+            <td class="text-right">S/. ${Number(i.total).toFixed(2)}</td>
           </tr>
         `;
       });
@@ -695,7 +765,7 @@
           <hr>
           <table>
             <tr><td><b>METODO PAGO:</b></td><td class="text-right">${ultimaVentaRegistrada.metodoPago}</td></tr>
-            <tr><td><h3>TOTAL A PAGAR:</h3></td><td class="text-right"><h3>S/. ${ultimaVentaRegistrada.total.toFixed(2)}</h3></td></tr>
+            <tr><td><b>TOTAL A PAGAR:</b></td><td class="text-right"><b>S/. ${Number(ultimaVentaRegistrada.total).toFixed(2)}</b></td></tr>
           </table>
           <hr>
           <div class="text-center">
@@ -828,7 +898,7 @@
       if(!pId) return alert("Seleccione un lote de producto.");
       
       await enviarServidor("registrarMerma", { id: pId, fechaVencimiento: pVenc, cantidad: cant });
-      alert("¡Mermerma registrada y stock descontado!");
+      alert("¡Merma registrada y stock descontado!");
       setTimeout(() => cargarDatosBD(false), 1000);
     }
 
