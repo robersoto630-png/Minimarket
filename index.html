@@ -795,13 +795,13 @@
       
       let numComprobante = ultimaVentaRegistrada.idVenta;
       let serieFacturaTxt = "";
-      let logoSrc = "boleta.jfif";
+      let logoSrc = "boleta.png";
       let nombreNegocio = (sunatConfig.nombreNegocio && sunatConfig.nombreNegocio.trim()) ? sunatConfig.nombreNegocio.trim() : "Minimarket POS Pro";
       let rucEmpresa = sunatConfig.ruc || "20123456789";
       let direccionEmpresa = (sunatConfig.direccion && sunatConfig.direccion.trim()) ? sunatConfig.direccion.trim() : "Av. Principal 123 - Lima";
       
       if (tipoComprobante === "2") {
-        logoSrc = "factura.jfif";
+        logoSrc = "factura.png";
         serieFacturaTxt = prompt("Ingrese la Serie y Número de Factura (Ej. F001-000245):", "F001-000001");
         if (!serieFacturaTxt) return;
       }
