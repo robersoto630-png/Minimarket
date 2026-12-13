@@ -52,7 +52,7 @@
 <body>
 
   <div id="toast-impresion" class="toast-impresion"></div>
-  <div class="version-badge">Versión: v3.20</div>
+  <div class="version-badge">Versión: v3.21</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -774,14 +774,13 @@
       return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     }
 
-    // --- IMPRESIÓN DIRECTA WEB BLUETOOTH (BLE / ESC-POS SIN APK) ---
+    // --- IMPRESIÓN DIRECTA WEB BLUETOOTH (BLE / ESC-POS 80mm SIN APK) ---
     let bleDeviceCache = null;
     let bleCharacteristicCache = null;
     let bleImprimiendo = false;
 
-    const BT_COLS = 42; // Fuente pequeña/condensada ESC M 1 en 58mm (~30% más pequeña)
-    const BT_HEAD_PX = 384;
-    const BT_LEFT_MARGIN_PX = 16; // ~2mm margen izquierdo para equilibrar con ~2mm derecho
+    const BT_COLS = 64; // Fuente condensada ESC M 1 en cabezal térmico de 80mm
+    const BT_HEAD_PX = 576; // Ancho estándar de cabezal térmico de 80mm (80mm x ~7.2px/mm = 576px, múltiplo de 8)
 
     function actualizarEstadoBotonBT(conectado, nombre = "") {
       const btn = document.getElementById("btn-bt-status");
@@ -855,8 +854,7 @@
       lineas.push(sep);
 
       venta.items.forEach(i => {
-        const venc = i.fechaVencimiento ? ` (Venc: ${i.fechaVencimiento})` : "";
-        lineas.push(envolverTextoBT(`${i.cantidad} x ${i.descripcion}${venc}`).join("\n"));
+        lineas.push(envolverTextoBT(`${i.cantidad} x ${i.descripcion}`).join("\n"));
         lineas.push(filaDosColumnasBT(
           `S/. ${Number(i.precioUnitario).toFixed(2)} c/u`,
           `S/. ${Number(i.total).toFixed(2)}`
@@ -877,13 +875,12 @@
       return lineas.join("\n");
     }
 
-    // Dibuja el logo centrado dentro del ancho útil compensado para dejar márgenes simétricos (~2mm cada lado)
-    async function imagenABytesEscPos(imgSrc, anchoLogo = 220, anchoCabezal = BT_HEAD_PX, margenIzqPx = BT_LEFT_MARGIN_PX) {
+    // Dibuja el logo centrado en el ancho completo de 80mm (576px)
+    async function imagenABytesEscPos(imgSrc, anchoLogo = 240, anchoCabezal = BT_HEAD_PX) {
       return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = "Anonymous";
         img.onload = () => {
-          const anchoUtil = anchoCabezal - (margenIzqPx * 2);
           const escala = Math.min(1, anchoLogo / img.width);
           const wLogo = Math.floor(img.width * escala);
           const alto = Math.floor(img.height * escala);
@@ -896,7 +893,7 @@
           ctx.fillStyle = "#FFFFFF";
           ctx.fillRect(0, 0, anchoCabezal, alto);
 
-          const offsetX = margenIzqPx + Math.floor((anchoUtil - wLogo) / 2);
+          const offsetX = Math.floor((anchoCabezal - wLogo) / 2);
           ctx.drawImage(img, offsetX, 0, wLogo, alto);
 
           const imgData = ctx.getImageData(0, 0, anchoCabezal, alto).data;
@@ -1037,15 +1034,15 @@
         }
 
         const encoder = new TextEncoder();
-        const bytesLogo = await imagenABytesEscPos(logoSrc, 220, BT_HEAD_PX, BT_LEFT_MARGIN_PX);
+        const bytesLogo = await imagenABytesEscPos(logoSrc, 240, BT_HEAD_PX);
         const textoTicket = generarTicketFormatoBT(
           venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa
         );
 
-        // Inicializar (ESC @) + fuente pequeña/condensada ~30% menor (ESC M 1) + tamaño normal (GS ! 0) + negrita (ESC E 1)
+        // Inicializar (ESC @) + fuente pequeña/condensada (ESC M 1) + tamaño normal (GS ! 0) + negrita (ESC E 1)
         const initCmd = new Uint8Array([0x1B, 0x40, 0x1B, 0x4D, 0x01, 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x01]);
-        // Margen izquierdo de 16 puntos (~2mm) GS L 16 0 + alineación izquierda ESC a 0
-        const marginAndAlignCmd = new Uint8Array([0x1D, 0x4C, 0x10, 0x00, 0x1B, 0x61, 0x00, 0x0A]);
+        // Margen izquierdo en 0 (GS L 0 0) + ancho total de impresión (GS W 0xFF 0xFF) + alineación izquierda (ESC a 0)
+        const marginAndAlignCmd = new Uint8Array([0x1D, 0x4C, 0x00, 0x00, 0x1D, 0x57, 0xFF, 0xFF, 0x1B, 0x61, 0x00, 0x0A]);
         // 5 saltos de línea al final + comando GS V 66 24 (avance de papel antes de corte)
         const bytesTexto = encoder.encode(textoTicket + "\n\n\n\n\n");
         const cutCmd = new Uint8Array([0x1D, 0x56, 0x42, 0x18]);
@@ -1109,9 +1106,9 @@
         return;
       }
 
-      // En PC: impresión térmica de 58mm centrada, logo ~40% más grande y texto compacto con salto de línea
-      const anchoTicketera = "58mm";
-      const anchoPx = 240;
+      // En PC: impresión térmica de 80mm centrada
+      const anchoTicketera = "80mm";
+      const anchoPx = 280;
       const tamFuente = "10px";
 
       let ventanaImpresion = window.open('', '_blank', `width=${anchoPx + 40},height=650`);
@@ -1216,7 +1213,7 @@
       ultimaVentaRegistrada.items.forEach(i => {
         htmlContenido += `
           <tr>
-            <td colspan="2">${i.cantidad} x ${i.descripcion} ${i.fechaVencimiento ? '(Venc: ' + i.fechaVencimiento + ')' : ''}</td>
+            <td colspan="2">${i.cantidad} x ${i.descripcion}</td>
           </tr>
           <tr>
             <td>S/. ${Number(i.precioUnitario).toFixed(2)} c/u</td>
