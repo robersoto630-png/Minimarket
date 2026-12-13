@@ -9,6 +9,12 @@
   <style>
     body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #333; }
     .version-badge { position: fixed; bottom: 5px; right: 10px; background: #007bff; color: white; padding: 4px 10px; font-size: 11px; font-weight: bold; border-radius: 4px; z-index: 9999; }
+    .toast-impresion {
+      position: fixed; top: 15px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #ffffff; padding: 12px 20px; border-radius: 6px;
+      font-weight: bold; font-size: 14px; z-index: 10000; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+      display: none; text-align: center; max-width: 90%;
+    }
     .login-container { max-width: 380px; margin: 80px auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
     .header { display: flex; justify-content: space-between; align-items: center; background: #0056b3; color: white; padding: 10px 20px; flex-wrap: wrap; gap: 8px; }
     .nav-tabs { display: flex; gap: 4px; background: #e9ecef; padding: 8px; flex-wrap: wrap; }
@@ -26,7 +32,7 @@
     .btn-excel { background: #1D6F42; color: white; }
     .btn-camara { background: #6f42c1; color: white; margin-top: 5px; width: 100%; }
     .btn-refresh { background: #17a2b8; color: white; padding: 4px 10px; font-size: 12px; margin-left: 6px; border-radius: 4px; border: none; cursor: pointer; }
-    .btn-bt { background: #20c997; color: #000; font-weight: bold; padding: 4px 10px; font-size: 12px; margin-left: 6px; border-radius: 4px; border: none; cursor: pointer; }
+    .btn-bt { background: #ffc107; color: #000; font-weight: bold; padding: 4px 10px; font-size: 12px; margin-left: 6px; border-radius: 4px; border: none; cursor: pointer; }
     .btn-gear { background: #343a40; color: white; padding: 6px 10px; font-size: 14px; border-radius: 4px; border: none; cursor: pointer; margin-left: 6px; }
     .search-results { position: absolute; background: white; border: 1px solid #ccc; width: calc(100% - 20px); max-height: 200px; overflow-y: auto; z-index: 10; display: none; }
     .search-item { padding: 8px; cursor: pointer; border-bottom: 1px solid #eee; }
@@ -45,7 +51,8 @@
 </head>
 <body>
 
-  <div class="version-badge">Versión: v3.17</div>
+  <div id="toast-impresion" class="toast-impresion"></div>
+  <div class="version-badge">Versión: v3.18</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -363,6 +370,19 @@
       claveSol: "",
       tokenApi: ""
     };
+
+    let toastTimer = null;
+    function mostrarToastImpresion(mensaje, tipo = "info", duracion = 3500) {
+      const toast = document.getElementById("toast-impresion");
+      if (!toast) return;
+      toast.style.background = tipo === "success" ? "#198754" : (tipo === "error" ? "#dc3545" : "#0d6efd");
+      toast.innerText = mensaje;
+      toast.style.display = "block";
+      if (toastTimer) clearTimeout(toastTimer);
+      if (duracion > 0) {
+        toastTimer = setTimeout(() => { toast.style.display = "none"; }, duracion);
+      }
+    }
 
     function cargarConfigLocal() {
       try {
@@ -780,7 +800,6 @@
         .replace(/[^\x20-\x7E\n]/g, "");
     }
 
-    // Formateo exacto a 32 columnas (58mm) para igualar al ticket de PC
     function centrar32(txt) {
       const s = limpiarTextoEscPos(txt).trim();
       if (s.length >= 32) return s;
@@ -839,28 +858,30 @@
       return lineas.join("\n");
     }
 
-    async function imagenABytesEscPos(imgSrc, maxAncho = 200) {
+    // Dibuja el logo centrado dentro del ancho completo de 384px (cabezal 58mm)
+    async function imagenABytesEscPos(imgSrc, anchoLogo = 180, anchoCabezal = 384) {
       return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = "Anonymous";
         img.onload = () => {
-          const escala = Math.min(1, maxAncho / img.width);
-          const ancho = Math.floor((img.width * escala) / 8) * 8;
+          const escala = Math.min(1, anchoLogo / img.width);
+          const wLogo = Math.floor(img.width * escala);
           const alto = Math.floor(img.height * escala);
-          if (ancho <= 0 || alto <= 0) return resolve(new Uint8Array(0));
+          if (wLogo <= 0 || alto <= 0) return resolve(new Uint8Array(0));
 
           const canvas = document.createElement("canvas");
-          canvas.width = ancho;
+          canvas.width = anchoCabezal; // 384 px = 48 bytes exactos
           canvas.height = alto;
           const ctx = canvas.getContext("2d");
           ctx.fillStyle = "#FFFFFF";
-          ctx.fillRect(0, 0, ancho, alto);
-          ctx.drawImage(img, 0, 0, ancho, alto);
+          ctx.fillRect(0, 0, anchoCabezal, alto);
 
-          const imgData = ctx.getImageData(0, 0, ancho, alto).data;
-          const bytesPorFila = ancho / 8;
+          const offsetX = Math.floor((anchoCabezal - wLogo) / 2);
+          ctx.drawImage(img, offsetX, 0, wLogo, alto);
+
+          const imgData = ctx.getImageData(0, 0, anchoCabezal, alto).data;
+          const bytesPorFila = anchoCabezal / 8;
           const header = [
-            0x1B, 0x61, 0x01,
             0x1D, 0x76, 0x30, 0x00,
             bytesPorFila & 0xFF, (bytesPorFila >> 8) & 0xFF,
             alto & 0xFF, (alto >> 8) & 0xFF
@@ -874,7 +895,7 @@
               let byteVal = 0;
               for (let bit = 0; bit < 8; bit++) {
                 const x = xByte * 8 + bit;
-                const idx = (y * ancho + x) * 4;
+                const idx = (y * anchoCabezal + x) * 4;
                 const r = imgData[idx], g = imgData[idx + 1], b = imgData[idx + 2], a = imgData[idx + 3];
                 const gris = (0.299 * r + 0.587 * g + 0.114 * b);
                 if (a > 128 && gris < 160) {
@@ -889,6 +910,23 @@
         img.onerror = () => resolve(new Uint8Array(0));
         img.src = imgSrc;
       });
+    }
+
+    async function descubrirCaracteristicaBLE(server) {
+      const services = await server.getPrimaryServices();
+      for (const service of services) {
+        const chars = await service.getCharacteristics();
+        for (const c of chars) {
+          if (c.properties.write) return c;
+        }
+      }
+      for (const service of services) {
+        const chars = await service.getCharacteristics();
+        for (const c of chars) {
+          if (c.properties.writeWithoutResponse) return c;
+        }
+      }
+      return null;
     }
 
     async function vincularImpresoraBluetooth(mostrarAlerta = false) {
@@ -917,32 +955,15 @@
           });
         }
 
-        if (!bleDeviceCache.gatt.connected) {
-          const server = await bleDeviceCache.gatt.connect();
-          // Pausa de estabilización para tablets Android
-          await new Promise(r => setTimeout(r, 250));
-          const services = await server.getPrimaryServices();
-
-          bleCharacteristicCache = null;
-          for (const service of services) {
-            const chars = await service.getCharacteristics();
-            // Priorizar características con write con respuesta para evitar desbordamiento en tablet
-            for (const c of chars) {
-              if (c.properties.write) {
-                bleCharacteristicCache = c;
-                break;
-              }
-            }
-            if (!bleCharacteristicCache) {
-              for (const c of chars) {
-                if (c.properties.writeWithoutResponse) {
-                  bleCharacteristicCache = c;
-                  break;
-                }
-              }
-            }
-            if (bleCharacteristicCache) break;
+        // Reconexión limpia si GATT se durmió en tablet
+        if (!bleDeviceCache.gatt.connected || !bleCharacteristicCache) {
+          if (bleDeviceCache.gatt.connected) {
+            bleDeviceCache.gatt.disconnect();
+            await new Promise(r => setTimeout(r, 150));
           }
+          const server = await bleDeviceCache.gatt.connect();
+          await new Promise(r => setTimeout(r, 250));
+          bleCharacteristicCache = await descubrirCaracteristicaBLE(server);
         }
 
         if (!bleCharacteristicCache) {
@@ -952,7 +973,9 @@
         }
 
         actualizarEstadoBotonBT(true, bleDeviceCache.name);
-        if (mostrarAlerta) alert("¡Ticketera conectada y lista: " + (bleDeviceCache.name || "Impresora BLE") + "!");
+        if (mostrarAlerta) {
+          mostrarToastImpresion("✅ Ticketera vinculada: " + (bleDeviceCache.name || "Impresora BLE"), "success", 3000);
+        }
         return true;
       } catch (err) {
         bleDeviceCache = null;
@@ -964,7 +987,6 @@
     }
 
     async function enviarBloquesBLE(datosUint8) {
-      // Bloques conservadores de 20 bytes con control de flujo para evitar corrupción en tablets
       const chunkSize = 20;
       const usaAck = !!bleCharacteristicCache.properties.write;
       for (let i = 0; i < datosUint8.length; i += chunkSize) {
@@ -981,27 +1003,32 @@
     }
 
     async function conectarEImprimirBluetooth(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa, logoSrc) {
-      if (bleImprimiendo) return;
+      if (bleImprimiendo) {
+        return mostrarToastImpresion("⏳ Ya hay una impresión en curso...", "info", 2000);
+      }
       bleImprimiendo = true;
+      mostrarToastImpresion("⏳ Conectando y enviando comprobante a la impresora...", "info", 0);
 
       try {
         const listo = await vincularImpresoraBluetooth(false);
         if (!listo) {
           bleImprimiendo = false;
+          mostrarToastImpresion("❌ No se pudo conectar con la impresora.", "error", 4000);
           return alert("No se pudo conectar a la ticketera Bluetooth. Verifica que esté encendida y con ubicación activada.");
         }
 
         const encoder = new TextEncoder();
-        const bytesLogo = await imagenABytesEscPos(logoSrc, 200);
+        const bytesLogo = await imagenABytesEscPos(logoSrc, 180, 384);
         const textoTicket = generarTicketFormatoPC(
           venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa
         );
 
-        // Inicializar impresora + negrita activada (ESC E 1) para contraste igual a PC
+        // Inicializar impresora + negrita activada
         const initCmd = new Uint8Array([0x1B, 0x40, 0x1B, 0x45, 0x01]);
         const alignLeft = new Uint8Array([0x1B, 0x61, 0x00, 0x0A]);
-        const bytesTexto = encoder.encode(textoTicket + "\n\n\n");
-        const cutCmd = new Uint8Array([0x1D, 0x56, 0x00]);
+        // 5 saltos de línea al final + comando GS V 66 24 (avance de papel antes de corte)
+        const bytesTexto = encoder.encode(textoTicket + "\n\n\n\n\n");
+        const cutCmd = new Uint8Array([0x1D, 0x56, 0x42, 0x18]);
 
         await enviarBloquesBLE(initCmd);
         if (bytesLogo.length > 0) {
@@ -1012,11 +1039,25 @@
         await enviarBloquesBLE(bytesTexto);
         await enviarBloquesBLE(cutCmd);
 
-        alert("¡Comprobante impreso correctamente!");
+        const nombreImpresora = (bleDeviceCache && bleDeviceCache.name) ? bleDeviceCache.name : "Ticketera BT";
+        mostrarToastImpresion(`✅ ¡Comprobante enviado a ${nombreImpresora}!`, "success", 4500);
       } catch (err) {
+        // Reintento único automático si el canal GATT se había cerrado
+        try {
+          if (bleDeviceCache) {
+            bleCharacteristicCache = null;
+            const reconectado = await vincularImpresoraBluetooth(false);
+            if (reconectado) {
+              bleImprimiendo = false;
+              return await conectarEImprimirBluetooth(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa, logoSrc);
+            }
+          }
+        } catch (e2) {}
+
         bleDeviceCache = null;
         bleCharacteristicCache = null;
         actualizarEstadoBotonBT(false);
+        mostrarToastImpresion("❌ Error al enviar impresión: " + err.message, "error", 5000);
         alert("Error durante la impresión Bluetooth: " + err.message);
       } finally {
         bleImprimiendo = false;
@@ -1042,7 +1083,6 @@
         if (!serieFacturaTxt) return;
       }
 
-      // En celular/tablet va directo a Web Bluetooth (única opción móvil)
       if (esDispositivoMovil()) {
         await conectarEImprimirBluetooth(
           ultimaVentaRegistrada, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa, logoSrc
@@ -1059,6 +1099,8 @@
       if (!ventanaImpresion) {
         return alert("El navegador bloqueó la ventana emergente. Permite popups para este sitio.");
       }
+
+      mostrarToastImpresion("🖨️ Abriendo vista de impresión en PC...", "info", 2500);
 
       const montoPagadoTxt = Number(ultimaVentaRegistrada.montoPagado ?? ultimaVentaRegistrada.total).toFixed(2);
       const vueltoTxt = Number(ultimaVentaRegistrada.vuelto ?? 0).toFixed(2);
@@ -1091,7 +1133,7 @@
               padding-top: 1mm;
               padding-left: 3mm;
               padding-right: 3mm;
-              padding-bottom: 6mm;
+              padding-bottom: 12mm;
             }
             .logo-box {
               width: 100%;
@@ -1123,6 +1165,7 @@
               color: #000000 !important;
               font-weight: bold;
             }
+            .corte-spacer { height: 10mm; }
           </style>
         </head>
         <body>
@@ -1171,6 +1214,7 @@
             <div class="text-center">
               <p>Representación Impresa de Comprobante Electrónico<br>Consulte su documento en el portal SUNAT<br>¡Gracias por su compra!</p>
             </div>
+            <div class="corte-spacer">&nbsp;</div>
           </div>
         </body>
         </html>
