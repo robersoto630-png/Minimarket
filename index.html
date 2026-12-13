@@ -52,7 +52,7 @@
 <body>
 
   <div id="toast-impresion" class="toast-impresion"></div>
-  <div class="version-badge">Versión: v3.19</div>
+  <div class="version-badge">Versión: v3.20</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -779,6 +779,10 @@
     let bleCharacteristicCache = null;
     let bleImprimiendo = false;
 
+    const BT_COLS = 42; // Fuente pequeña/condensada ESC M 1 en 58mm (~30% más pequeña)
+    const BT_HEAD_PX = 384;
+    const BT_LEFT_MARGIN_PX = 16; // ~2mm margen izquierdo para equilibrar con ~2mm derecho
+
     function actualizarEstadoBotonBT(conectado, nombre = "") {
       const btn = document.getElementById("btn-bt-status");
       if (!btn) return;
@@ -800,86 +804,86 @@
         .replace(/[^\x20-\x7E\n]/g, "");
     }
 
-    // Envuelve líneas que superan 32 caracteres para que salten a la siguiente línea sin desbordar
-    function envolverTexto32(txt) {
+    function envolverTextoBT(txt, cols = BT_COLS) {
       const limpio = limpiarTextoEscPos(txt).trim();
       if (!limpio) return [""];
       const lineas = [];
-      for (let i = 0; i < limpio.length; i += 32) {
-        lineas.push(limpio.slice(i, i + 32));
+      for (let i = 0; i < limpio.length; i += cols) {
+        lineas.push(limpio.slice(i, i + cols));
       }
       return lineas;
     }
 
-    function centrar32(txt) {
-      const partes = envolverTexto32(txt);
+    function centrarBT(txt, cols = BT_COLS) {
+      const partes = envolverTextoBT(txt, cols);
       return partes.map(p => {
-        if (p.length >= 32) return p;
-        const pad = Math.floor((32 - p.length) / 2);
+        if (p.length >= cols) return p;
+        const pad = Math.floor((cols - p.length) / 2);
         return " ".repeat(pad) + p;
       }).join("\n");
     }
 
-    function filaDosColumnas32(izq, der) {
+    function filaDosColumnasBT(izq, der, cols = BT_COLS) {
       const i = limpiarTextoEscPos(izq);
       const d = limpiarTextoEscPos(der);
-      if (i.length + d.length + 1 <= 32) {
-        const espacios = 32 - i.length - d.length;
+      if (i.length + d.length + 1 <= cols) {
+        const espacios = cols - i.length - d.length;
         return i + " ".repeat(espacios) + d;
       }
-      return envolverTexto32(i).join("\n") + "\n" + centrar32(d);
+      return envolverTextoBT(i, cols).join("\n") + "\n" + centrarBT(d, cols);
     }
 
-    function generarTicketFormatoPC(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa) {
-      const sep = "--------------------------------";
+    function generarTicketFormatoBT(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa) {
+      const sep = "-".repeat(BT_COLS);
       const tituloDoc = (tipoComprobante === "2") ? "FACTURA ELECTRONICA" : "BOLETA DE VENTA ELECTRONICA";
       const nroDoc = (tipoComprobante === "2") ? serieFacturaTxt : ("Nro: " + venta.idVenta);
       const montoPagadoTxt = Number(venta.montoPagado ?? venta.total).toFixed(2);
       const vueltoTxt = Number(venta.vuelto ?? 0).toFixed(2);
 
       let lineas = [];
-      lineas.push(centrar32(nombreNegocio.toUpperCase()));
-      lineas.push(centrar32("RUC: " + rucEmpresa));
-      lineas.push(centrar32(direccionEmpresa));
-      lineas.push(centrar32("AUTORIZADO POR SUNAT"));
+      lineas.push(centrarBT(nombreNegocio.toUpperCase()));
+      lineas.push(centrarBT("RUC: " + rucEmpresa));
+      lineas.push(centrarBT(direccionEmpresa));
+      lineas.push(centrarBT("AUTORIZADO POR SUNAT"));
       lineas.push(sep);
-      lineas.push(centrar32(tituloDoc));
-      lineas.push(centrar32(nroDoc));
-      lineas.push(centrar32("Fecha: " + venta.fecha));
-      lineas.push(centrar32("Cajero: " + venta.cajero));
+      lineas.push(centrarBT(tituloDoc));
+      lineas.push(centrarBT(nroDoc));
+      lineas.push(centrarBT("Fecha: " + venta.fecha));
+      lineas.push(centrarBT("Cajero: " + venta.cajero));
       lineas.push(sep);
-      lineas.push(filaDosColumnas32("Cant. Descripcion", "Total"));
+      lineas.push(filaDosColumnasBT("Cant. Descripcion", "Total"));
       lineas.push(sep);
 
       venta.items.forEach(i => {
         const venc = i.fechaVencimiento ? ` (Venc: ${i.fechaVencimiento})` : "";
-        lineas.push(envolverTexto32(`${i.cantidad} x ${i.descripcion}${venc}`).join("\n"));
-        lineas.push(filaDosColumnas32(
+        lineas.push(envolverTextoBT(`${i.cantidad} x ${i.descripcion}${venc}`).join("\n"));
+        lineas.push(filaDosColumnasBT(
           `S/. ${Number(i.precioUnitario).toFixed(2)} c/u`,
           `S/. ${Number(i.total).toFixed(2)}`
         ));
       });
 
       lineas.push(sep);
-      lineas.push(filaDosColumnas32("METODO PAGO:", venta.metodoPago));
-      lineas.push(filaDosColumnas32("TOTAL A PAGAR:", `S/. ${Number(venta.total).toFixed(2)}`));
-      lineas.push(filaDosColumnas32("MONTO PAGADO:", `S/. ${montoPagadoTxt}`));
-      lineas.push(filaDosColumnas32("VUELTO:", `S/. ${vueltoTxt}`));
+      lineas.push(filaDosColumnasBT("METODO PAGO:", venta.metodoPago));
+      lineas.push(filaDosColumnasBT("TOTAL A PAGAR:", `S/. ${Number(venta.total).toFixed(2)}`));
+      lineas.push(filaDosColumnasBT("MONTO PAGADO:", `S/. ${montoPagadoTxt}`));
+      lineas.push(filaDosColumnasBT("VUELTO:", `S/. ${vueltoTxt}`));
       lineas.push(sep);
-      lineas.push(centrar32("Representacion Impresa de"));
-      lineas.push(centrar32("Comprobante Electronico"));
-      lineas.push(centrar32("Consulte su documento en"));
-      lineas.push(centrar32("el portal SUNAT"));
-      lineas.push(centrar32("Gracias por su compra!"));
+      lineas.push(centrarBT("Representacion Impresa de"));
+      lineas.push(centrarBT("Comprobante Electronico"));
+      lineas.push(centrarBT("Consulte su documento en"));
+      lineas.push(centrarBT("el portal SUNAT"));
+      lineas.push(centrarBT("Gracias por su compra!"));
       return lineas.join("\n");
     }
 
-    // Logo centrado al tamaño amplio (240px) sobre el ancho total de 384px (58mm)
-    async function imagenABytesEscPos(imgSrc, anchoLogo = 240, anchoCabezal = 384) {
+    // Dibuja el logo centrado dentro del ancho útil compensado para dejar márgenes simétricos (~2mm cada lado)
+    async function imagenABytesEscPos(imgSrc, anchoLogo = 220, anchoCabezal = BT_HEAD_PX, margenIzqPx = BT_LEFT_MARGIN_PX) {
       return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = "Anonymous";
         img.onload = () => {
+          const anchoUtil = anchoCabezal - (margenIzqPx * 2);
           const escala = Math.min(1, anchoLogo / img.width);
           const wLogo = Math.floor(img.width * escala);
           const alto = Math.floor(img.height * escala);
@@ -892,7 +896,7 @@
           ctx.fillStyle = "#FFFFFF";
           ctx.fillRect(0, 0, anchoCabezal, alto);
 
-          const offsetX = Math.floor((anchoCabezal - wLogo) / 2);
+          const offsetX = margenIzqPx + Math.floor((anchoUtil - wLogo) / 2);
           ctx.drawImage(img, offsetX, 0, wLogo, alto);
 
           const imgData = ctx.getImageData(0, 0, anchoCabezal, alto).data;
@@ -1033,14 +1037,15 @@
         }
 
         const encoder = new TextEncoder();
-        const bytesLogo = await imagenABytesEscPos(logoSrc, 240, 384);
-        const textoTicket = generarTicketFormatoPC(
+        const bytesLogo = await imagenABytesEscPos(logoSrc, 220, BT_HEAD_PX, BT_LEFT_MARGIN_PX);
+        const textoTicket = generarTicketFormatoBT(
           venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa
         );
 
-        // Inicializar impresora + tamaño normal compacto (GS ! 0x00) + negrita activada (ESC E 1)
-        const initCmd = new Uint8Array([0x1B, 0x40, 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x01]);
-        const alignLeft = new Uint8Array([0x1B, 0x61, 0x00, 0x0A]);
+        // Inicializar (ESC @) + fuente pequeña/condensada ~30% menor (ESC M 1) + tamaño normal (GS ! 0) + negrita (ESC E 1)
+        const initCmd = new Uint8Array([0x1B, 0x40, 0x1B, 0x4D, 0x01, 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x01]);
+        // Margen izquierdo de 16 puntos (~2mm) GS L 16 0 + alineación izquierda ESC a 0
+        const marginAndAlignCmd = new Uint8Array([0x1D, 0x4C, 0x10, 0x00, 0x1B, 0x61, 0x00, 0x0A]);
         // 5 saltos de línea al final + comando GS V 66 24 (avance de papel antes de corte)
         const bytesTexto = encoder.encode(textoTicket + "\n\n\n\n\n");
         const cutCmd = new Uint8Array([0x1D, 0x56, 0x42, 0x18]);
@@ -1050,7 +1055,7 @@
           await enviarBloquesBLE(bytesLogo);
           await new Promise(r => setTimeout(r, 120));
         }
-        await enviarBloquesBLE(alignLeft);
+        await enviarBloquesBLE(marginAndAlignCmd);
         await enviarBloquesBLE(bytesTexto);
         await enviarBloquesBLE(cutCmd);
 
@@ -1104,9 +1109,9 @@
         return;
       }
 
-      // En PC: impresión térmica de 58mm centrada, logo del tamaño amplio del celular y texto compacto con salto de línea
+      // En PC: impresión térmica de 58mm centrada, logo ~40% más grande y texto compacto con salto de línea
       const anchoTicketera = "58mm";
-      const anchoPx = 220;
+      const anchoPx = 240;
       const tamFuente = "10px";
 
       let ventanaImpresion = window.open('', '_blank', `width=${anchoPx + 40},height=650`);
@@ -1146,8 +1151,8 @@
             }
             .ticket-wrapper {
               padding-top: 1mm;
-              padding-left: 3mm;
-              padding-right: 3mm;
+              padding-left: 2.5mm;
+              padding-right: 2.5mm;
               padding-bottom: 12mm;
               text-align: center;
               margin: 0 auto;
@@ -1160,10 +1165,10 @@
               break-inside: avoid !important;
             }
             .logo-img {
-              width: 175px;
-              max-width: 92%;
+              width: 245px;
+              max-width: 98%;
               height: auto;
-              max-height: 85px;
+              max-height: 120px;
               object-fit: contain;
               display: block;
               margin: 0 auto;
