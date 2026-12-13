@@ -26,6 +26,7 @@
     .flex-2 { flex: 2; min-width: 320px; }
     input, select { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
     .btn { padding: 9px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; background: #28a745; margin-top: 5px; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-danger { background: #dc3545; }
     .btn-info { background: #17a2b8; }
     .btn-warning { background: #ffc107; color: black; }
@@ -47,12 +48,14 @@
     .pago-box { background: #ffffff; border: 1px solid #ced4da; padding: 10px; border-radius: 5px; margin-top: 8px; }
     .vuelto-display { font-size: 16px; font-weight: bold; color: #155724; background: #d4edda; padding: 8px; border-radius: 4px; margin-top: 6px; text-align: center; }
     .vuelto-falta { color: #721c24; background: #f8d7da; }
+    .cat-row { display: flex; gap: 6px; align-items: center; }
+    .cat-row select { flex: 1; }
   </style>
 </head>
 <body>
 
   <div id="toast-impresion" class="toast-impresion"></div>
-  <div class="version-badge">Versión: v3.21</div>
+  <div class="version-badge">Versión: v3.22</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -60,10 +63,10 @@
     <label>Monto de Caja Inicial S/ (Apertura)</label>
     <input type="number" id="caja-inicial" value="100.00" step="0.01">
     <label>Usuario</label>
-    <input type="text" id="log-user" placeholder="admin, cajero1...">
+    <input type="text" id="log-user" placeholder="admin, cajero1..." onkeypress="if(event.key==='Enter') iniciarSesion()">
     <label>Contraseña</label>
-    <input type="password" id="log-pass" placeholder="••••••••">
-    <button class="btn" style="width:100%; margin-top:10px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
+    <input type="password" id="log-pass" placeholder="••••••••" onkeypress="if(event.key==='Enter') iniciarSesion()">
+    <button id="btn-login" class="btn" style="width:100%; margin-top:10px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
   </div>
 
   <!-- APLICACIÓN PRINCIPAL -->
@@ -80,8 +83,8 @@
     </div>
 
     <div class="nav-tabs" id="menu-nav">
-      <button class="active" onclick="verTab('ventas', this)">F1 Ventas</button>
-      <button onclick="verTab('clientes', this)">F2 Clientes</button>
+      <button class="active" onclick="verTab('ventas', this)" id="tab-ventas">F1 Ventas</button>
+      <button onclick="verTab('clientes', this)" id="tab-clientes">F2 Clientes</button>
       <button onclick="verTab('productos', this)" id="tab-prod">F3 Productos</button>
       <button onclick="verTab('inventario', this)" id="tab-inv">F4 Inventario</button>
       <button onclick="verTab('corte', this)" id="tab-corte">Cortes / Caja</button>
@@ -94,7 +97,7 @@
           <h4>Buscador / Lector de Código de Barras (PC o Celular)</h4>
           <input type="text" id="txt-buscar" placeholder="Escanee con pistola o escriba producto..." oninput="filtrarProductos(this.value)" onkeypress="detectarEscaner(event)">
           <div id="search-box" class="search-results"></div>
-          
+
           <button class="btn btn-camara" onclick="abrirCamaraEscaner()">📱 Activar Cámara del Celular para Escanear</button>
           <div id="reader" style="width:100%; max-width:400px; display:none; margin-top:10px;"></div>
 
@@ -115,7 +118,7 @@
             <tbody></tbody>
           </table>
           <h2 id="lbl-total" style="color:#0056b3; margin-bottom:8px;">Total: S/ 0.00</h2>
-          
+
           <label>Método de Pago:</label>
           <select id="pay-mode" onchange="toggleClienteCredito(this.value)">
             <option value="Efectivo">Efectivo</option>
@@ -172,7 +175,7 @@
       <div class="layout-grid">
         <div class="flex-1" id="box-add-prod">
           <h4>Nuevo Producto / Lote</h4>
-          
+
           <div style="background:#e9ecef; padding:8px; border-radius:4px; margin-bottom:8px;">
             <label style="font-size:12px; cursor:pointer;">
               <input type="checkbox" id="chk-id-existente" onchange="toggleIdExistente(this.checked)" style="width:auto;"> ID_Codigo Existente (Mismo producto / Otro código barra)
@@ -181,7 +184,7 @@
 
           <label>ID_Codigo:</label>
           <input type="text" id="p-id" readonly style="background:#e9ecef;" placeholder="Autogenerado...">
-          
+
           <div id="campos-nuevo-prod">
             <label>Descripción:</label>
             <input type="text" id="p-desc" placeholder="Nombre del producto">
@@ -220,32 +223,10 @@
             <input type="number" id="p-minimo" value="5">
 
             <label>Categoría:</label>
-            <select id="p-cat">
-              <option value="Aseo">Aseo</option>
-              <option value="Abarrotes">Abarrotes</option>
-              <option value="Bebidas">Bebidas</option>
-              <option value="Bocaditos">Bocaditos</option>
-              <option value="Lácteos">Lácteos</option>
-              <option value="Limpieza">Limpieza</option>
-              <option value="Galletas">Galletas</option>
-              <option value="Golosinas">Golosinas</option>  
-              <option value="Marcianos">Marcianos</option>
-              <option value="Embutidos">Embutidos</option>
-              <option value="Ferreteria">Ferreteria</option>
-              <option value="Frutas">Frutas</option>
-              <option value="Verduras">Verduras</option>
-              <option value="Panadería">Panadería</option>
-              <option value="Postre">Postre</option>
-              <option value="Refrescos">Refrescos</option>
-              <option value="Decoraciones">Decoraciones</option>
-              <option value="Dulces">Dulces</option>
-              <option value="Salud">Salud</option>
-              <option value="Snack">Snack</option>
-              <option value="Utiles">Utiles</option>
-              <option value="Otros" selected>Otros</option>
-              <option value="Avon">Avon</option>
-              <option value="Natura">Natura</option>
-            </select>
+            <div class="cat-row">
+              <select id="p-cat"></select>
+              <button type="button" class="btn btn-info" onclick="crearNuevaCategoria()" style="margin:0; white-space:nowrap; padding:8px 10px;" title="Agregar nueva categoría">+ Nueva</button>
+            </div>
           </div>
 
           <label>Codigo_Barras:</label>
@@ -269,33 +250,9 @@
         <div class="flex-2">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:5px;">
             <h4>Catálogo Registrado</h4>
-            <div style="display:flex; gap:5px; align-items:center;">
-              <select id="filtro-categoria" onchange="renderProductos()" style="padding:5px; margin:0; width:150px;">
-                <option value="TODAS">Todas las categorías</option>
-                 <option value="Aseo">Aseo</option>
-              <option value="Abarrotes">Abarrotes</option>
-              <option value="Bebidas">Bebidas</option>
-              <option value="Bocaditos">Bocaditos</option>
-              <option value="Lácteos">Lácteos</option>
-              <option value="Limpieza">Limpieza</option>
-              <option value="Galletas">Galletas</option>
-              <option value="Golosinas">Golosinas</option>  
-              <option value="Marcianos">Marcianos</option>
-              <option value="Embutidos">Embutidos</option>
-              <option value="Ferreteria">Ferreteria</option>
-              <option value="Frutas">Frutas</option>
-              <option value="Verduras">Verduras</option>
-              <option value="Panadería">Panadería</option>
-              <option value="Postre">Postre</option>
-              <option value="Refrescos">Refrescos</option>
-              <option value="Decoraciones">Decoraciones</option>
-              <option value="Dulces">Dulces</option>
-              <option value="Salud">Salud</option>
-              <option value="Snack">Snack</option>
-              <option value="Utiles">Utiles</option>
-              <option value="Otros" selected>Otros</option>
-              <option value="Avon">Avon</option>
-              <option value="Natura">Natura</option>
+            <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+              <select id="filtro-categoria" onchange="renderProductos()" style="padding:5px; margin:0; width:170px;">
+                <option value="TODAS" selected>Todas las categorías</option>
               </select>
               <button class="btn btn-excel" onclick="descargarExcelProductos()">Descargar Stock (.xlsx)</button>
             </div>
@@ -315,7 +272,7 @@
         <label>Buscar Producto para Merma:</label>
         <input type="text" id="txt-buscar-merma" placeholder="Escriba para filtrar..." oninput="filtrarMerma(this.value)">
         <select id="sel-merma-prod" size="5" style="margin-top:5px; height:120px; width:100%;"></select>
-        
+
         <input type="hidden" id="merma-id-seleccionado">
         <input type="hidden" id="merma-venc-seleccionado">
         <div id="lbl-prod-elegido" style="font-weight:bold; color:#0056b3; margin:8px 0;">Seleccionado: Ninguno</div>
@@ -335,7 +292,7 @@
           <input type="number" id="corte-inicial" readonly style="background:#e9ecef;">
           <label>Efectivo Físico Declarado en Caja S/:</label>
           <input type="number" id="corte-efectivo" placeholder="Ej. 450.00">
-          
+
           <div style="display:flex; gap:10px; margin-top:10px;">
             <button class="btn btn-info" style="flex:1;" onclick="ejecutarCorte('CORTE_X')">Ejecutar Corte X (Turno)</button>
             <button class="btn btn-danger" style="flex:1;" onclick="ejecutarCorte('CORTE_Z')">Ejecutar Corte Z (Día)</button>
@@ -378,7 +335,16 @@
 
   <script>
     const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbxXpMgPYWmvduihcH37oU80-tdP9qik7QaDChQeG2xZt6lcsk9A8xI5dH4XREJE_Oq1Yw/exec";
-    
+
+    const CATEGORIAS_BASE = [
+      "Abarrotes", "Aseo", "Avon", "Bebidas", "Bocaditos",
+      "Decoraciones", "Dulces", "Embutidos", "Ferreteria",
+      "Frutas", "Galletas", "Golosinas", "Lácteos", "Limpieza",
+      "Marcianos", "Natura", "Otros", "Panadería", "Postre",
+      "Refrescos", "Salud", "Snack", "Utiles", "Verduras"
+    ];
+
+    let categoriasLista = [...CATEGORIAS_BASE];
     let productos = [];
     let codigosBarra = [];
     let clientes = [];
@@ -419,6 +385,7 @@
         }
       } catch (e) {}
       aplicarBrandingNegocio();
+      renderCategoriasSelects("Otros");
     }
 
     function aplicarBrandingNegocio() {
@@ -428,6 +395,78 @@
       if (appTitle) appTitle.innerText = nombre;
       const loginTitle = document.getElementById("login-brand-title");
       if (loginTitle) loginTitle.innerText = nombre + " - Login";
+    }
+
+    function normalizarTexto(str) {
+      return String(str || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function renderCategoriasSelects(seleccionarEnNuevo = null) {
+      const selProd = document.getElementById("p-cat");
+      const selFiltro = document.getElementById("filtro-categoria");
+      if (!selProd || !selFiltro) return;
+
+      const valorProdActual = seleccionarEnNuevo || selProd.value || "Otros";
+      const valorFiltroActual = selFiltro.value || "TODAS";
+
+      // Unificar sin duplicados ignorando tildes/mayúsculas
+      const mapaUnico = new Map();
+      [...CATEGORIAS_BASE, ...categoriasLista].forEach(cat => {
+        const limpia = String(cat || "").trim();
+        if (!limpia) return;
+        const clave = normalizarTexto(limpia);
+        if (!mapaUnico.has(clave)) {
+          mapaUnico.set(clave, limpia);
+        }
+      });
+
+      categoriasLista = Array.from(mapaUnico.values()).sort((a, b) => a.localeCompare(b, "es"));
+
+      selProd.innerHTML = "";
+      categoriasLista.forEach(cat => {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        if (normalizarTexto(cat) === normalizarTexto(valorProdActual)) opt.selected = true;
+        selProd.appendChild(opt);
+      });
+
+      selFiltro.innerHTML = '<option value="TODAS">Todas las categorías</option>';
+      categoriasLista.forEach(cat => {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        if (normalizarTexto(cat) === normalizarTexto(valorFiltroActual)) opt.selected = true;
+        selFiltro.appendChild(opt);
+      });
+    }
+
+    async function crearNuevaCategoria() {
+      const nueva = prompt("Ingrese el nombre de la nueva categoría:");
+      if (!nueva || !nueva.trim()) return;
+      const nombreLimpio = nueva.trim();
+
+      const yaExiste = categoriasLista.find(c => normalizarTexto(c) === normalizarTexto(nombreLimpio));
+      if (yaExiste) {
+        renderCategoriasSelects(yaExiste);
+        return alert(`La categoría "${yaExiste}" ya existe y fue seleccionada.`);
+      }
+
+      mostrarToastImpresion("Guardando nueva categoría...", "info", 0);
+      const res = await enviarServidor("agregarCategoria", { nombre: nombreLimpio });
+      if (res && res.status === "SUCCESS") {
+        const catFinal = res.nombre || nombreLimpio;
+        categoriasLista.push(catFinal);
+        renderCategoriasSelects(catFinal);
+        mostrarToastImpresion(`✅ Categoría "${catFinal}" agregada.`, "success", 3000);
+      } else {
+        mostrarToastImpresion("❌ No se pudo guardar la categoría.", "error", 3500);
+        alert("Error al guardar categoría: " + (res && res.message ? res.message : "Error desconocido"));
+      }
     }
 
     cargarConfigLocal();
@@ -441,6 +480,10 @@
           codigosBarra = data.codigosBarra || [];
           clientes = data.clientes || [];
           cortesZ = data.cortes || [];
+          if (Array.isArray(data.categorias) && data.categorias.length > 0) {
+            categoriasLista = data.categorias;
+          }
+          renderCategoriasSelects();
           if (data.sunatConfig) {
             sunatConfig = {
               ...sunatConfig,
@@ -548,28 +591,81 @@
       }
     }
 
-    function iniciarSesion() {
+    function aplicarPermisosRol(rol) {
+      const esAdmin = (rol === "Administrador");
+      const esEspectador = (rol === "Espectador");
+
+      document.getElementById("btn-config-sunat").style.display = esAdmin ? "block" : "none";
+      document.getElementById("tab-prod").style.display = esEspectador ? "none" : "inline-block";
+      document.getElementById("tab-inv").style.display = esEspectador ? "none" : "inline-block";
+      document.getElementById("btn-cobrar").disabled = esEspectador;
+
+      const boxClient = document.getElementById("box-add-client");
+      if (boxClient) boxClient.style.display = esEspectador ? "none" : "block";
+
+      const boxCorte = document.getElementById("box-corte-admin");
+      if (boxCorte) boxCorte.style.display = esEspectador ? "none" : "block";
+    }
+
+    async function iniciarSesion() {
       montoCajaInicial = parseFloat(document.getElementById("caja-inicial").value) || 0;
       const u = document.getElementById("log-user").value.trim();
       const p = document.getElementById("log-pass").value.trim();
-      
-      let rol = "Usuario";
-      if (u === "admin" && p === "1234") {
-        rol = "Administrador";
-        document.getElementById("btn-config-sunat").style.display = "block";
-      } else if (u === "visor" && p === "0000") {
-        rol = "Espectador";
-      } else if (u === "cajero1" && p === "4321") {
-        rol = "Usuario";
-      } else {
-        alert("Usuario o contraseña incorrectos.");
+
+      if (!u || !p) {
+        alert("Ingrese su usuario y contraseña.");
         return;
       }
 
-      usuarioActual = { usuario: u, rol: rol };
+      const btnLogin = document.getElementById("btn-login");
+      btnLogin.disabled = true;
+      btnLogin.innerText = "Verificando...";
+
+      let usuarioValidado = null;
+      let rolValidado = "Usuario";
+
+      try {
+        const urlLogin = `${URL_SCRIPT}?action=login&usuario=${encodeURIComponent(u)}&clave=${encodeURIComponent(p)}`;
+        const res = await fetch(urlLogin);
+        const data = await res.json();
+
+        if (data && data.status === "SUCCESS") {
+          usuarioValidado = data.usuario || u;
+          rolValidado = data.rol || "Usuario";
+        } else {
+          alert(data && data.message ? data.message : "Usuario o contraseña incorrectos.");
+          btnLogin.disabled = false;
+          btnLogin.innerText = "Ingresar al Sistema";
+          return;
+        }
+      } catch (err) {
+        // Respaldo offline en caso de corte temporal de red
+        if (u === "admin" && p === "1234") {
+          usuarioValidado = "admin";
+          rolValidado = "Administrador";
+        } else if (u === "visor" && p === "0000") {
+          usuarioValidado = "visor";
+          rolValidado = "Espectador";
+        } else if (u === "cajero1" && p === "4321") {
+          usuarioValidado = "cajero1";
+          rolValidado = "Usuario";
+        } else {
+          alert("No se pudo conectar con el servidor para validar el usuario.");
+          btnLogin.disabled = false;
+          btnLogin.innerText = "Ingresar al Sistema";
+          return;
+        }
+      }
+
+      btnLogin.disabled = false;
+      btnLogin.innerText = "Ingresar al Sistema";
+
+      usuarioActual = { usuario: usuarioValidado, rol: rolValidado };
+      aplicarPermisosRol(rolValidado);
+
       document.getElementById("login-view").style.display = "none";
       document.getElementById("app-view").style.display = "block";
-      document.getElementById("user-display").innerText = `${u} (${rol}) | Caja: S/ ${montoCajaInicial.toFixed(2)}`;
+      document.getElementById("user-display").innerText = `${usuarioValidado} (${rolValidado}) | Caja: S/ ${montoCajaInicial.toFixed(2)}`;
       document.getElementById("corte-inicial").value = montoCajaInicial.toFixed(2);
       aplicarBrandingNegocio();
 
@@ -629,7 +725,7 @@
     function filtrarProductos(txt) {
       const box = document.getElementById("search-box");
       if (!txt || !txt.trim()) { box.style.display = "none"; return; }
-      
+
       const query = txt.toLowerCase().trim();
       const res = codigosBarra.filter(cb => cb.descripcion.toLowerCase().includes(query) || cb.codigoBarras.toLowerCase().includes(query) || cb.id.toLowerCase().includes(query));
       box.innerHTML = "";
@@ -647,7 +743,7 @@
     function agregarAlCarrito(idProd) {
       const lotes = codigosBarra.filter(cb => cb.id === idProd && cb.stockActual > 0);
       if (lotes.length === 0) return alert("Producto sin stock disponible.");
-      
+
       if (lotes.length === 1) {
         agregarItemCarritoFinal(lotes[0].id, lotes[0].fechaVencimiento);
       } else {
@@ -680,13 +776,13 @@
         item.cantidad += 1;
         item.total = item.cantidad * item.precioUnitario;
       } else {
-        carrito.push({ 
-          id: idProd, 
-          descripcion: prod.descripcion, 
-          cantidad: 1, 
-          precioUnitario: precioFinal, 
-          total: precioFinal, 
-          fechaVencimiento: fechaVenc 
+        carrito.push({
+          id: idProd,
+          descripcion: prod.descripcion,
+          cantidad: 1,
+          precioUnitario: precioFinal,
+          total: precioFinal,
+          fechaVencimiento: fechaVenc
         });
       }
       renderCarrito();
@@ -746,6 +842,9 @@
     }
 
     async function procesarPago() {
+      if (usuarioActual && usuarioActual.rol === "Espectador") {
+        return alert("El rol Espectador no tiene permisos para registrar ventas.");
+      }
       if (carrito.length === 0) return alert("El carrito está vacío.");
       const modo = document.getElementById("pay-mode").value;
       const cliente = document.getElementById("sel-cliente-credito").value;
@@ -776,7 +875,7 @@
       const res = await enviarServidor("registrarVenta", payload);
       if (res && res.status === "SUCCESS") {
         ultimaVentaRegistrada = {
-          idVenta: res.idVenta,
+          idVenta: res.idVenta || ("V-" + Date.now()),
           items: [...carrito],
           total: totalVenta,
           montoPagado: montoPagado,
@@ -793,7 +892,7 @@
       carrito = [];
       document.getElementById("monto-pagado").value = "";
       renderCarrito();
-      setTimeout(() => cargarDatosBD(false), 1000);
+      await cargarDatosBD(false);
     }
 
     function esDispositivoMovil() {
@@ -805,8 +904,8 @@
     let bleCharacteristicCache = null;
     let bleImprimiendo = false;
 
-    const BT_COLS = 64; // Fuente condensada ESC M 1 en cabezal térmico de 80mm
-    const BT_HEAD_PX = 576; // Ancho estándar de cabezal térmico de 80mm (80mm x ~7.2px/mm = 576px, múltiplo de 8)
+    const BT_COLS = 64;
+    const BT_HEAD_PX = 576;
 
     function actualizarEstadoBotonBT(conectado, nombre = "") {
       const btn = document.getElementById("btn-bt-status");
@@ -901,7 +1000,6 @@
       return lineas.join("\n");
     }
 
-    // Dibuja el logo centrado en el ancho completo de 80mm (576px)
     async function imagenABytesEscPos(imgSrc, anchoLogo = 240, anchoCabezal = BT_HEAD_PX) {
       return new Promise((resolve) => {
         const img = new Image();
@@ -1065,11 +1163,8 @@
           venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa
         );
 
-        // Inicializar (ESC @) + fuente pequeña/condensada (ESC M 1) + tamaño normal (GS ! 0) + negrita (ESC E 1)
         const initCmd = new Uint8Array([0x1B, 0x40, 0x1B, 0x4D, 0x01, 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x01]);
-        // Margen izquierdo en 0 (GS L 0 0) + ancho total de impresión (GS W 0xFF 0xFF) + alineación izquierda (ESC a 0)
         const marginAndAlignCmd = new Uint8Array([0x1D, 0x4C, 0x00, 0x00, 0x1D, 0x57, 0xFF, 0xFF, 0x1B, 0x61, 0x00, 0x0A]);
-        // 5 saltos de línea al final + comando GS V 66 24 (avance de papel antes de corte)
         const bytesTexto = encoder.encode(textoTicket + "\n\n\n\n\n");
         const cutCmd = new Uint8Array([0x1D, 0x56, 0x42, 0x18]);
 
@@ -1108,17 +1203,17 @@
 
     async function imprimirUltimoComprobante() {
       if (!ultimaVentaRegistrada) return alert("No hay ninguna venta registrada recientemente en esta sesión.");
-      
+
       let tipoComprobante = prompt("¿Qué desea emitir?\n1. Boleta Electrónica\n2. Factura Electrónica", "1");
       if (tipoComprobante !== "1" && tipoComprobante !== "2") return;
-      
+
       let numComprobante = ultimaVentaRegistrada.idVenta;
       let serieFacturaTxt = "";
       let logoSrc = "boleta.png";
       let nombreNegocio = (sunatConfig.nombreNegocio && sunatConfig.nombreNegocio.trim()) ? sunatConfig.nombreNegocio.trim() : "Minimarket POS Pro";
       let rucEmpresa = sunatConfig.ruc || "20123456789";
       let direccionEmpresa = (sunatConfig.direccion && sunatConfig.direccion.trim()) ? sunatConfig.direccion.trim() : "Av. Principal 123 - Lima";
-      
+
       if (tipoComprobante === "2") {
         logoSrc = "factura.png";
         serieFacturaTxt = prompt("Ingrese la Serie y Número de Factura (Ej. F001-000245):", "F001-000001");
@@ -1132,7 +1227,6 @@
         return;
       }
 
-      // En PC: impresión térmica de 80mm centrada
       const anchoTicketera = "80mm";
       const anchoPx = 280;
       const tamFuente = "10px";
@@ -1288,8 +1382,10 @@
     function renderClientes() {
       const tbody = document.querySelector("#tbl-clientes tbody");
       tbody.innerHTML = "";
+      const esEspectador = usuarioActual && usuarioActual.rol === "Espectador";
       clientes.forEach(c => {
-        tbody.innerHTML += `<tr><td>${c.nombre}</td><td>${c.telefono}</td><td>S/ ${c.limiteCredito}</td><td>S/ ${c.deudaActual}</td><td><button class="btn btn-info" onclick="abonarDeuda('${c.nombre}')">Abonar</button></td></tr>`;
+        const btnAbono = esEspectador ? "-" : `<button class="btn btn-info" onclick="abonarDeuda('${c.nombre}')">Abonar</button>`;
+        tbody.innerHTML += `<tr><td>${c.nombre}</td><td>${c.telefono}</td><td>S/ ${c.limiteCredito}</td><td>S/ ${c.deudaActual}</td><td>${btnAbono}</td></tr>`;
       });
     }
 
@@ -1298,7 +1394,7 @@
       if (monto && parseFloat(monto) > 0) {
         await enviarServidor("abonarCredito", { nombre: nombre, monto: monto });
         alert("¡Abono procesado!");
-        setTimeout(() => cargarDatosBD(false), 1000);
+        await cargarDatosBD(false);
       }
     }
 
@@ -1306,14 +1402,14 @@
       const tbody = document.querySelector("#tbl-productos tbody");
       tbody.innerHTML = "";
       const categoriaFiltro = document.getElementById("filtro-categoria").value;
-      
+
       const productosFiltrados = productos.filter(p => {
         if (categoriaFiltro === "TODAS") return true;
-        return (p.categoria || "").toLowerCase() === categoriaFiltro.toLowerCase();
+        return normalizarTexto(p.categoria || "") === normalizarTexto(categoriaFiltro);
       });
 
       productosFiltrados.forEach(p => {
-        tbody.innerHTML += `<tr><td>${p.id}</td><td>${p.descripcion}</td><td>${p.categoria || 'General'}</td><td>S/ ${p.precioVenta}</td><td>${p.stockActual}</td></tr>`;
+        tbody.innerHTML += `<tr><td>${p.id}</td><td>${p.descripcion}</td><td>${p.categoria || 'Otros'}</td><td>S/ ${p.precioVenta}</td><td>${p.stockActual}</td></tr>`;
       });
     }
 
@@ -1321,7 +1417,7 @@
       const selCred = document.getElementById("sel-cliente-credito");
       selCred.innerHTML = "<option value=''>-- Seleccionar --</option>";
       clientes.forEach(c => selCred.innerHTML += `<option value="${c.nombre}">${c.nombre} (Deuda: S/ ${c.deudaActual})</option>`);
-      
+
       llenarSelectMerma(codigosBarra);
     }
 
@@ -1366,12 +1462,12 @@
       };
       await enviarServidor("registrarCliente", payload);
       alert("¡Cliente guardado!");
-      setTimeout(() => cargarDatosBD(false), 1000);
+      await cargarDatosBD(false);
     }
 
     async function guardarProducto() {
       const esExistente = document.getElementById("chk-id-existente").checked;
-      
+
       const payload = {
         id: document.getElementById("p-id").value,
         codigoBarras: document.getElementById("p-barras").value,
@@ -1384,31 +1480,31 @@
         precioVenta: esExistente ? 0 : document.getElementById("p-precio").value,
         precioMayor: esExistente ? 0 : document.getElementById("p-preciomayor").value,
         stockMinimo: esExistente ? 5 : document.getElementById("p-minimo").value,
-        categoria: esExistente ? "General" : document.getElementById("p-cat").value,
-        fechaVencimiento: document.getElementById("p-venc").value, 
+        categoria: esExistente ? "Otros" : document.getElementById("p-cat").value,
+        fechaVencimiento: document.getElementById("p-venc").value,
         stockActual: document.getElementById("p-stock").value
       };
       await enviarServidor("registrarProducto", payload);
       alert("¡Producto o lote registrado con éxito!");
-      setTimeout(() => cargarDatosBD(false), 1000);
+      await cargarDatosBD(false);
     }
 
     async function registrarMerma() {
       const pId = document.getElementById("merma-id-seleccionado").value;
       const pVenc = document.getElementById("merma-venc-seleccionado").value;
       const cant = document.getElementById("cant-merma").value;
-      if(!pId) return alert("Seleccione un lote de producto.");
-      
+      if (!pId) return alert("Seleccione un lote de producto.");
+
       await enviarServidor("registrarMerma", { id: pId, fechaVencimiento: pVenc, cantidad: cant });
       alert("¡Merma registrada y stock descontado!");
-      setTimeout(() => cargarDatosBD(false), 1000);
+      await cargarDatosBD(false);
     }
 
     async function ejecutarCorte(tipo) {
       const ef = parseFloat(document.getElementById("corte-efectivo").value) || 0;
       await enviarServidor("ejecutarCorte", { cajero: usuarioActual.usuario, montoInicial: montoCajaInicial, efectivoDeclarado: ef, tipo: tipo });
       alert(`¡${tipo === 'CORTE_X' ? 'Corte X de Turno' : 'Corte Z Final y Cierre Mensual Histórico'} registrado con éxito en la hoja de Excel!`);
-      setTimeout(() => cargarDatosBD(false), 1000);
+      await cargarDatosBD(false);
     }
 
     function descargarPlantillaExcel() {
@@ -1437,17 +1533,17 @@
     function procesarExcelMasivo() {
       const fileInput = document.getElementById("file-excel");
       if (!fileInput.files.length) return alert("No hay archivo seleccionado.");
-      
+
       const reader = new FileReader();
       reader.onload = async function(e) {
         try {
           const data = new Uint8Array(e.target.result);
           const workbook = XLSX.read(data, { type: 'array' });
           const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
-          
+
           await enviarServidor("registroMasivoProductos", rows);
           alert(`¡Se importaron ${rows.length} registros masivamente!`);
-          setTimeout(() => cargarDatosBD(false), 1000);
+          await cargarDatosBD(false);
         } catch (err) {
           alert("Error: " + err.message);
         }
