@@ -52,7 +52,7 @@
 <body>
 
   <div id="toast-impresion" class="toast-impresion"></div>
-  <div class="version-badge">Versión: v3.18</div>
+  <div class="version-badge">Versión: v3.19</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -800,18 +800,34 @@
         .replace(/[^\x20-\x7E\n]/g, "");
     }
 
+    // Envuelve líneas que superan 32 caracteres para que salten a la siguiente línea sin desbordar
+    function envolverTexto32(txt) {
+      const limpio = limpiarTextoEscPos(txt).trim();
+      if (!limpio) return [""];
+      const lineas = [];
+      for (let i = 0; i < limpio.length; i += 32) {
+        lineas.push(limpio.slice(i, i + 32));
+      }
+      return lineas;
+    }
+
     function centrar32(txt) {
-      const s = limpiarTextoEscPos(txt).trim();
-      if (s.length >= 32) return s;
-      const pad = Math.floor((32 - s.length) / 2);
-      return " ".repeat(pad) + s;
+      const partes = envolverTexto32(txt);
+      return partes.map(p => {
+        if (p.length >= 32) return p;
+        const pad = Math.floor((32 - p.length) / 2);
+        return " ".repeat(pad) + p;
+      }).join("\n");
     }
 
     function filaDosColumnas32(izq, der) {
       const i = limpiarTextoEscPos(izq);
       const d = limpiarTextoEscPos(der);
-      const espacios = Math.max(1, 32 - i.length - d.length);
-      return i + " ".repeat(espacios) + d;
+      if (i.length + d.length + 1 <= 32) {
+        const espacios = 32 - i.length - d.length;
+        return i + " ".repeat(espacios) + d;
+      }
+      return envolverTexto32(i).join("\n") + "\n" + centrar32(d);
     }
 
     function generarTicketFormatoPC(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa) {
@@ -837,7 +853,7 @@
 
       venta.items.forEach(i => {
         const venc = i.fechaVencimiento ? ` (Venc: ${i.fechaVencimiento})` : "";
-        lineas.push(limpiarTextoEscPos(`${i.cantidad} x ${i.descripcion}${venc}`));
+        lineas.push(envolverTexto32(`${i.cantidad} x ${i.descripcion}${venc}`).join("\n"));
         lineas.push(filaDosColumnas32(
           `S/. ${Number(i.precioUnitario).toFixed(2)} c/u`,
           `S/. ${Number(i.total).toFixed(2)}`
@@ -858,8 +874,8 @@
       return lineas.join("\n");
     }
 
-    // Dibuja el logo centrado dentro del ancho completo de 384px (cabezal 58mm)
-    async function imagenABytesEscPos(imgSrc, anchoLogo = 180, anchoCabezal = 384) {
+    // Logo centrado al tamaño amplio (240px) sobre el ancho total de 384px (58mm)
+    async function imagenABytesEscPos(imgSrc, anchoLogo = 240, anchoCabezal = 384) {
       return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = "Anonymous";
@@ -870,7 +886,7 @@
           if (wLogo <= 0 || alto <= 0) return resolve(new Uint8Array(0));
 
           const canvas = document.createElement("canvas");
-          canvas.width = anchoCabezal; // 384 px = 48 bytes exactos
+          canvas.width = anchoCabezal;
           canvas.height = alto;
           const ctx = canvas.getContext("2d");
           ctx.fillStyle = "#FFFFFF";
@@ -955,7 +971,6 @@
           });
         }
 
-        // Reconexión limpia si GATT se durmió en tablet
         if (!bleDeviceCache.gatt.connected || !bleCharacteristicCache) {
           if (bleDeviceCache.gatt.connected) {
             bleDeviceCache.gatt.disconnect();
@@ -1018,13 +1033,13 @@
         }
 
         const encoder = new TextEncoder();
-        const bytesLogo = await imagenABytesEscPos(logoSrc, 180, 384);
+        const bytesLogo = await imagenABytesEscPos(logoSrc, 240, 384);
         const textoTicket = generarTicketFormatoPC(
           venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa
         );
 
-        // Inicializar impresora + negrita activada
-        const initCmd = new Uint8Array([0x1B, 0x40, 0x1B, 0x45, 0x01]);
+        // Inicializar impresora + tamaño normal compacto (GS ! 0x00) + negrita activada (ESC E 1)
+        const initCmd = new Uint8Array([0x1B, 0x40, 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x01]);
         const alignLeft = new Uint8Array([0x1B, 0x61, 0x00, 0x0A]);
         // 5 saltos de línea al final + comando GS V 66 24 (avance de papel antes de corte)
         const bytesTexto = encoder.encode(textoTicket + "\n\n\n\n\n");
@@ -1042,7 +1057,6 @@
         const nombreImpresora = (bleDeviceCache && bleDeviceCache.name) ? bleDeviceCache.name : "Ticketera BT";
         mostrarToastImpresion(`✅ ¡Comprobante enviado a ${nombreImpresora}!`, "success", 4500);
       } catch (err) {
-        // Reintento único automático si el canal GATT se había cerrado
         try {
           if (bleDeviceCache) {
             bleCharacteristicCache = null;
@@ -1090,7 +1104,7 @@
         return;
       }
 
-      // En PC mantiene la impresión térmica de 58mm
+      // En PC: impresión térmica de 58mm centrada, logo del tamaño amplio del celular y texto compacto con salto de línea
       const anchoTicketera = "58mm";
       const anchoPx = 220;
       const tamFuente = "10px";
@@ -1127,13 +1141,16 @@
               font-weight: bold;
               width: ${anchoTicketera};
               max-width: ${anchoPx}px;
-              word-wrap: break-word;
+              overflow-wrap: break-word;
+              word-break: break-word;
             }
             .ticket-wrapper {
               padding-top: 1mm;
               padding-left: 3mm;
               padding-right: 3mm;
               padding-bottom: 12mm;
+              text-align: center;
+              margin: 0 auto;
             }
             .logo-box {
               width: 100%;
@@ -1143,27 +1160,30 @@
               break-inside: avoid !important;
             }
             .logo-img {
-              width: 110px;
-              max-width: 80%;
+              width: 175px;
+              max-width: 92%;
               height: auto;
-              max-height: 55px;
+              max-height: 85px;
               object-fit: contain;
-              display: inline-block;
+              display: block;
+              margin: 0 auto;
               filter: grayscale(100%) contrast(220%) brightness(85%);
               page-break-inside: avoid !important;
               break-inside: avoid !important;
             }
             .text-center { text-align: center; }
             .text-right { text-align: right; }
-            h3, h4, p { margin: 3px 0; color: #000000 !important; font-weight: bold; }
+            h3, h4, p { margin: 3px 0; color: #000000 !important; font-weight: bold; text-align: center; }
             hr { border: none; border-top: 1.5px dashed #000000 !important; margin: 6px 0; }
-            table { width: 100%; border-collapse: collapse; }
+            table { width: 100%; border-collapse: collapse; margin: 0 auto; }
             th, td {
               font-size: ${tamFuente};
               padding: 2px 0;
               vertical-align: top;
               color: #000000 !important;
               font-weight: bold;
+              overflow-wrap: break-word;
+              word-break: break-word;
             }
             .corte-spacer { height: 10mm; }
           </style>
