@@ -10,7 +10,7 @@
     body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #333; }
     .version-badge { position: fixed; bottom: 5px; right: 10px; background: #007bff; color: white; padding: 4px 10px; font-size: 11px; font-weight: bold; border-radius: 4px; z-index: 9999; }
     .login-container { max-width: 380px; margin: 80px auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-    .header { display: flex; justify-content: space-between; align-items: center; background: #0056b3; color: white; padding: 10px 20px; }
+    .header { display: flex; justify-content: space-between; align-items: center; background: #0056b3; color: white; padding: 10px 20px; flex-wrap: wrap; gap: 8px; }
     .nav-tabs { display: flex; gap: 4px; background: #e9ecef; padding: 8px; flex-wrap: wrap; }
     .nav-tabs button { padding: 10px 14px; border: none; background: white; cursor: pointer; font-weight: bold; border-radius: 4px; }
     .nav-tabs button.active { background: #007bff; color: white; }
@@ -25,8 +25,9 @@
     .btn-warning { background: #ffc107; color: black; }
     .btn-excel { background: #1D6F42; color: white; }
     .btn-camara { background: #6f42c1; color: white; margin-top: 5px; width: 100%; }
-    .btn-refresh { background: #17a2b8; color: white; padding: 4px 10px; font-size: 12px; margin-left: 10px; border-radius: 4px; border: none; cursor: pointer; }
-    .btn-gear { background: #343a40; color: white; padding: 6px 10px; font-size: 14px; border-radius: 4px; border: none; cursor: pointer; margin-left: 10px; }
+    .btn-refresh { background: #17a2b8; color: white; padding: 4px 10px; font-size: 12px; margin-left: 6px; border-radius: 4px; border: none; cursor: pointer; }
+    .btn-bt { background: #20c997; color: #000; font-weight: bold; padding: 4px 10px; font-size: 12px; margin-left: 6px; border-radius: 4px; border: none; cursor: pointer; }
+    .btn-gear { background: #343a40; color: white; padding: 6px 10px; font-size: 14px; border-radius: 4px; border: none; cursor: pointer; margin-left: 6px; }
     .search-results { position: absolute; background: white; border: 1px solid #ccc; width: calc(100% - 20px); max-height: 200px; overflow-y: auto; z-index: 10; display: none; }
     .search-item { padding: 8px; cursor: pointer; border-bottom: 1px solid #eee; }
     .search-item:hover { background: #007bff; color: white; }
@@ -44,7 +45,7 @@
 </head>
 <body>
 
-  <div class="version-badge">Versión: v3.16</div>
+  <div class="version-badge">Versión: v3.17</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -62,11 +63,12 @@
   <div id="app-view" style="display:none;">
     <div class="header">
       <h3 id="app-brand-title" style="margin:0;">Minimarket POS Pro</h3>
-      <div style="display:flex; align-items:center;">
+      <div style="display:flex; align-items:center; flex-wrap:wrap;">
         <span id="user-display"></span>
+        <button id="btn-bt-status" class="btn-bt" onclick="vincularImpresoraBluetooth(true)" title="Vincular Ticketera Bluetooth">🖨️ BT: Desconectado</button>
         <button class="btn-refresh" onclick="cargarDatosBD(true)">🔄 Actualizar</button>
         <button id="btn-config-sunat" class="btn-gear" style="display:none;" onclick="abrirConfigSunat()" title="Configuración Negocio y SUNAT">⚙️</button>
-        <button class="btn btn-danger" style="margin-left:10px; padding:4px 8px;" onclick="location.reload()">Salir</button>
+        <button class="btn btn-danger" style="margin-left:6px; padding:4px 8px;" onclick="location.reload()">Salir</button>
       </div>
     </div>
 
@@ -755,6 +757,21 @@
     // --- IMPRESIÓN DIRECTA WEB BLUETOOTH (BLE / ESC-POS SIN APK) ---
     let bleDeviceCache = null;
     let bleCharacteristicCache = null;
+    let bleImprimiendo = false;
+
+    function actualizarEstadoBotonBT(conectado, nombre = "") {
+      const btn = document.getElementById("btn-bt-status");
+      if (!btn) return;
+      if (conectado) {
+        btn.style.background = "#28a745";
+        btn.style.color = "#fff";
+        btn.innerText = "🖨️ BT: " + (nombre || "Conectado");
+      } else {
+        btn.style.background = "#ffc107";
+        btn.style.color = "#000";
+        btn.innerText = "🖨️ BT: Desconectado";
+      }
+    }
 
     function limpiarTextoEscPos(str) {
       return String(str || "")
@@ -763,7 +780,66 @@
         .replace(/[^\x20-\x7E\n]/g, "");
     }
 
-    async function imagenABytesEscPos(imgSrc, maxAncho = 220) {
+    // Formateo exacto a 32 columnas (58mm) para igualar al ticket de PC
+    function centrar32(txt) {
+      const s = limpiarTextoEscPos(txt).trim();
+      if (s.length >= 32) return s;
+      const pad = Math.floor((32 - s.length) / 2);
+      return " ".repeat(pad) + s;
+    }
+
+    function filaDosColumnas32(izq, der) {
+      const i = limpiarTextoEscPos(izq);
+      const d = limpiarTextoEscPos(der);
+      const espacios = Math.max(1, 32 - i.length - d.length);
+      return i + " ".repeat(espacios) + d;
+    }
+
+    function generarTicketFormatoPC(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa) {
+      const sep = "--------------------------------";
+      const tituloDoc = (tipoComprobante === "2") ? "FACTURA ELECTRONICA" : "BOLETA DE VENTA ELECTRONICA";
+      const nroDoc = (tipoComprobante === "2") ? serieFacturaTxt : ("Nro: " + venta.idVenta);
+      const montoPagadoTxt = Number(venta.montoPagado ?? venta.total).toFixed(2);
+      const vueltoTxt = Number(venta.vuelto ?? 0).toFixed(2);
+
+      let lineas = [];
+      lineas.push(centrar32(nombreNegocio.toUpperCase()));
+      lineas.push(centrar32("RUC: " + rucEmpresa));
+      lineas.push(centrar32(direccionEmpresa));
+      lineas.push(centrar32("AUTORIZADO POR SUNAT"));
+      lineas.push(sep);
+      lineas.push(centrar32(tituloDoc));
+      lineas.push(centrar32(nroDoc));
+      lineas.push(centrar32("Fecha: " + venta.fecha));
+      lineas.push(centrar32("Cajero: " + venta.cajero));
+      lineas.push(sep);
+      lineas.push(filaDosColumnas32("Cant. Descripcion", "Total"));
+      lineas.push(sep);
+
+      venta.items.forEach(i => {
+        const venc = i.fechaVencimiento ? ` (Venc: ${i.fechaVencimiento})` : "";
+        lineas.push(limpiarTextoEscPos(`${i.cantidad} x ${i.descripcion}${venc}`));
+        lineas.push(filaDosColumnas32(
+          `S/. ${Number(i.precioUnitario).toFixed(2)} c/u`,
+          `S/. ${Number(i.total).toFixed(2)}`
+        ));
+      });
+
+      lineas.push(sep);
+      lineas.push(filaDosColumnas32("METODO PAGO:", venta.metodoPago));
+      lineas.push(filaDosColumnas32("TOTAL A PAGAR:", `S/. ${Number(venta.total).toFixed(2)}`));
+      lineas.push(filaDosColumnas32("MONTO PAGADO:", `S/. ${montoPagadoTxt}`));
+      lineas.push(filaDosColumnas32("VUELTO:", `S/. ${vueltoTxt}`));
+      lineas.push(sep);
+      lineas.push(centrar32("Representacion Impresa de"));
+      lineas.push(centrar32("Comprobante Electronico"));
+      lineas.push(centrar32("Consulte su documento en"));
+      lineas.push(centrar32("el portal SUNAT"));
+      lineas.push(centrar32("Gracias por su compra!"));
+      return lineas.join("\n");
+    }
+
+    async function imagenABytesEscPos(imgSrc, maxAncho = 200) {
       return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = "Anonymous";
@@ -815,34 +891,54 @@
       });
     }
 
-    async function conectarEImprimirBluetooth(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa, logoSrc) {
+    async function vincularImpresoraBluetooth(mostrarAlerta = false) {
       if (!navigator.bluetooth) {
-        return alert("Tu navegador no soporta Web Bluetooth o la página no está en HTTPS. Usa Google Chrome en Android sobre HTTPS.");
+        if (mostrarAlerta) alert("Tu navegador no soporta Web Bluetooth o no estás en HTTPS.");
+        return false;
       }
 
-      try {
-        const serviciosConocidos = [
-          "000018f0-0000-1000-8000-00805f9b34fb",
-          "0000ff00-0000-1000-8000-00805f9b34fb",
-          "49535343-fe7d-4ae5-8fa9-9fafd205e455",
-          "e7810a71-73ae-499d-8c15-faa9aef0c3f2"
-        ];
+      const serviciosConocidos = [
+        "000018f0-0000-1000-8000-00805f9b34fb",
+        "0000ff00-0000-1000-8000-00805f9b34fb",
+        "49535343-fe7d-4ae5-8fa9-9fafd205e455",
+        "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+        "0000ae30-0000-1000-8000-00805f9b34fb"
+      ];
 
-        if (!bleDeviceCache || !bleDeviceCache.gatt.connected) {
+      try {
+        if (!bleDeviceCache) {
           bleDeviceCache = await navigator.bluetooth.requestDevice({
             acceptAllDevices: true,
             optionalServices: serviciosConocidos
           });
+          bleDeviceCache.addEventListener("gattserverdisconnected", () => {
+            bleCharacteristicCache = null;
+            actualizarEstadoBotonBT(false);
+          });
+        }
+
+        if (!bleDeviceCache.gatt.connected) {
           const server = await bleDeviceCache.gatt.connect();
+          // Pausa de estabilización para tablets Android
+          await new Promise(r => setTimeout(r, 250));
           const services = await server.getPrimaryServices();
 
           bleCharacteristicCache = null;
           for (const service of services) {
             const chars = await service.getCharacteristics();
+            // Priorizar características con write con respuesta para evitar desbordamiento en tablet
             for (const c of chars) {
-              if (c.properties.write || c.properties.writeWithoutResponse) {
+              if (c.properties.write) {
                 bleCharacteristicCache = c;
                 break;
+              }
+            }
+            if (!bleCharacteristicCache) {
+              for (const c of chars) {
+                if (c.properties.writeWithoutResponse) {
+                  bleCharacteristicCache = c;
+                  break;
+                }
               }
             }
             if (bleCharacteristicCache) break;
@@ -850,76 +946,81 @@
         }
 
         if (!bleCharacteristicCache) {
-          return alert("Se conectó al dispositivo, pero no se encontró un canal de impresión BLE compatible. Si tu ticketera es Bluetooth Clásico (SPP), usa la opción 2 (Thermer).");
+          actualizarEstadoBotonBT(false);
+          if (mostrarAlerta) alert("Dispositivo sin canal de impresión BLE compatible.");
+          return false;
         }
 
-        const encoder = new TextEncoder();
-        const bytesLogo = await imagenABytesEscPos(logoSrc, 220);
-        const textoLimpio = limpiarTextoEscPos(
-          generarTextoTicketPlano(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa)
-        );
-
-        const initCmd = new Uint8Array([0x1B, 0x40]);
-        const alignLeft = new Uint8Array([0x1B, 0x61, 0x00, 0x0A]);
-        const bytesTexto = encoder.encode(textoLimpio + "\n\n");
-        const cutCmd = new Uint8Array([0x1D, 0x56, 0x00]);
-
-        const paquete = new Uint8Array(initCmd.length + bytesLogo.length + alignLeft.length + bytesTexto.length + cutCmd.length);
-        let pos = 0;
-        paquete.set(initCmd, pos); pos += initCmd.length;
-        paquete.set(bytesLogo, pos); pos += bytesLogo.length;
-        paquete.set(alignLeft, pos); pos += alignLeft.length;
-        paquete.set(bytesTexto, pos); pos += bytesTexto.length;
-        paquete.set(cutCmd, pos);
-
-        const chunkSize = 20;
-        for (let i = 0; i < paquete.length; i += chunkSize) {
-          const chunk = paquete.slice(i, i + chunkSize);
-          if (bleCharacteristicCache.properties.writeWithoutResponse) {
-            await bleCharacteristicCache.writeValueWithoutResponse(chunk);
-          } else {
-            await bleCharacteristicCache.writeValue(chunk);
-          }
-          await new Promise(r => setTimeout(r, 15));
-        }
-
-        alert("¡Ticket enviado directamente a la ticketera Bluetooth!");
+        actualizarEstadoBotonBT(true, bleDeviceCache.name);
+        if (mostrarAlerta) alert("¡Ticketera conectada y lista: " + (bleDeviceCache.name || "Impresora BLE") + "!");
+        return true;
       } catch (err) {
         bleDeviceCache = null;
         bleCharacteristicCache = null;
-        alert("No se pudo imprimir por Bluetooth directo: " + err.message);
+        actualizarEstadoBotonBT(false);
+        if (mostrarAlerta) alert("No se pudo vincular Bluetooth: " + err.message);
+        return false;
       }
     }
 
-    function generarTextoTicketPlano(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa) {
-      let lineas = [];
-      lineas.push("");
-      lineas.push(nombreNegocio.toUpperCase());
-      lineas.push("RUC: " + rucEmpresa);
-      lineas.push(direccionEmpresa);
-      lineas.push("AUTORIZADO POR SUNAT");
-      lineas.push("--------------------------------");
-      lineas.push(tipoComprobante === "2" ? "FACTURA ELECTRONICA" : "BOLETA DE VENTA ELECTRONICA");
-      lineas.push(tipoComprobante === "2" ? serieFacturaTxt : "Nro: " + venta.idVenta);
-      lineas.push("Fecha: " + venta.fecha);
-      lineas.push("Cajero: " + venta.cajero);
-      lineas.push("--------------------------------");
+    async function enviarBloquesBLE(datosUint8) {
+      // Bloques conservadores de 20 bytes con control de flujo para evitar corrupción en tablets
+      const chunkSize = 20;
+      const usaAck = !!bleCharacteristicCache.properties.write;
+      for (let i = 0; i < datosUint8.length; i += chunkSize) {
+        const chunk = datosUint8.slice(i, i + chunkSize);
+        if (usaAck && bleCharacteristicCache.writeValueWithResponse) {
+          await bleCharacteristicCache.writeValueWithResponse(chunk);
+        } else if (usaAck) {
+          await bleCharacteristicCache.writeValue(chunk);
+        } else {
+          await bleCharacteristicCache.writeValueWithoutResponse(chunk);
+          await new Promise(r => setTimeout(r, 28));
+        }
+      }
+    }
 
-      venta.items.forEach(i => {
-        let venc = i.fechaVencimiento ? " (Venc:" + i.fechaVencimiento + ")" : "";
-        lineas.push(`${i.cantidad} x ${i.descripcion}${venc}`);
-        lineas.push(`  S/ ${Number(i.precioUnitario).toFixed(2)} c/u -> S/ ${Number(i.total).toFixed(2)}`);
-      });
+    async function conectarEImprimirBluetooth(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa, logoSrc) {
+      if (bleImprimiendo) return;
+      bleImprimiendo = true;
 
-      lineas.push("--------------------------------");
-      lineas.push("METODO PAGO: " + venta.metodoPago);
-      lineas.push("TOTAL A PAGAR: S/ " + Number(venta.total).toFixed(2));
-      lineas.push("MONTO PAGADO:  S/ " + Number(venta.montoPagado ?? venta.total).toFixed(2));
-      lineas.push("VUELTO:        S/ " + Number(venta.vuelto ?? 0).toFixed(2));
-      lineas.push("--------------------------------");
-      lineas.push("Gracias por su compra!");
-      lineas.push("\n\n");
-      return lineas.join("\n");
+      try {
+        const listo = await vincularImpresoraBluetooth(false);
+        if (!listo) {
+          bleImprimiendo = false;
+          return alert("No se pudo conectar a la ticketera Bluetooth. Verifica que esté encendida y con ubicación activada.");
+        }
+
+        const encoder = new TextEncoder();
+        const bytesLogo = await imagenABytesEscPos(logoSrc, 200);
+        const textoTicket = generarTicketFormatoPC(
+          venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa
+        );
+
+        // Inicializar impresora + negrita activada (ESC E 1) para contraste igual a PC
+        const initCmd = new Uint8Array([0x1B, 0x40, 0x1B, 0x45, 0x01]);
+        const alignLeft = new Uint8Array([0x1B, 0x61, 0x00, 0x0A]);
+        const bytesTexto = encoder.encode(textoTicket + "\n\n\n");
+        const cutCmd = new Uint8Array([0x1D, 0x56, 0x00]);
+
+        await enviarBloquesBLE(initCmd);
+        if (bytesLogo.length > 0) {
+          await enviarBloquesBLE(bytesLogo);
+          await new Promise(r => setTimeout(r, 120));
+        }
+        await enviarBloquesBLE(alignLeft);
+        await enviarBloquesBLE(bytesTexto);
+        await enviarBloquesBLE(cutCmd);
+
+        alert("¡Comprobante impreso correctamente!");
+      } catch (err) {
+        bleDeviceCache = null;
+        bleCharacteristicCache = null;
+        actualizarEstadoBotonBT(false);
+        alert("Error durante la impresión Bluetooth: " + err.message);
+      } finally {
+        bleImprimiendo = false;
+      }
     }
 
     async function imprimirUltimoComprobante() {
@@ -941,37 +1042,22 @@
         if (!serieFacturaTxt) return;
       }
 
+      // En celular/tablet va directo a Web Bluetooth (única opción móvil)
       if (esDispositivoMovil()) {
-        let destinoMovil = prompt(
-          "Modo de impresión en celular:\n1. Bluetooth Directo desde Web (Sin APK - BLE)\n2. Enviar directo a app Thermer\n3. Vista ticketera térmica 58mm en Chrome\n4. Vista ticketera térmica 80mm en Chrome",
-          "1"
+        await conectarEImprimirBluetooth(
+          ultimaVentaRegistrada, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa, logoSrc
         );
-        if (destinoMovil === null) return;
-        if (destinoMovil === "1") {
-          await conectarEImprimirBluetooth(
-            ultimaVentaRegistrada, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa, logoSrc
-          );
-          return;
-        }
-        if (destinoMovil === "2") {
-          const textoTicket = generarTextoTicketPlano(ultimaVentaRegistrada, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa);
-          const intentUrl = "intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.TEXT=" +
-            encodeURIComponent(textoTicket) + ";package=thermer.app;end";
-          window.location.href = intentUrl;
-          return;
-        }
-        var anchoTicketera = (destinoMovil === "4") ? "80mm" : "58mm";
-        var anchoPx = (destinoMovil === "4") ? 380 : 220;
-        var tamFuente = (destinoMovil === "4") ? "12px" : "10px";
-      } else {
-        var anchoTicketera = "58mm";
-        var anchoPx = 220;
-        var tamFuente = "10px";
+        return;
       }
+
+      // En PC mantiene la impresión térmica de 58mm
+      const anchoTicketera = "58mm";
+      const anchoPx = 220;
+      const tamFuente = "10px";
 
       let ventanaImpresion = window.open('', '_blank', `width=${anchoPx + 40},height=650`);
       if (!ventanaImpresion) {
-        return alert("El navegador bloqueó la ventana emergente. Permite popups para este sitio o usa Bluetooth directo.");
+        return alert("El navegador bloqueó la ventana emergente. Permite popups para este sitio.");
       }
 
       const montoPagadoTxt = Number(ultimaVentaRegistrada.montoPagado ?? ultimaVentaRegistrada.total).toFixed(2);
