@@ -44,7 +44,7 @@
 </head>
 <body>
 
-  <div class="version-badge">Versión: v3.15</div>
+  <div class="version-badge">Versión: v3.16</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -752,9 +752,147 @@
       return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     }
 
+    // --- IMPRESIÓN DIRECTA WEB BLUETOOTH (BLE / ESC-POS SIN APK) ---
+    let bleDeviceCache = null;
+    let bleCharacteristicCache = null;
+
+    function limpiarTextoEscPos(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^\x20-\x7E\n]/g, "");
+    }
+
+    async function imagenABytesEscPos(imgSrc, maxAncho = 220) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "Anonymous";
+        img.onload = () => {
+          const escala = Math.min(1, maxAncho / img.width);
+          const ancho = Math.floor((img.width * escala) / 8) * 8;
+          const alto = Math.floor(img.height * escala);
+          if (ancho <= 0 || alto <= 0) return resolve(new Uint8Array(0));
+
+          const canvas = document.createElement("canvas");
+          canvas.width = ancho;
+          canvas.height = alto;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, ancho, alto);
+          ctx.drawImage(img, 0, 0, ancho, alto);
+
+          const imgData = ctx.getImageData(0, 0, ancho, alto).data;
+          const bytesPorFila = ancho / 8;
+          const header = [
+            0x1B, 0x61, 0x01,
+            0x1D, 0x76, 0x30, 0x00,
+            bytesPorFila & 0xFF, (bytesPorFila >> 8) & 0xFF,
+            alto & 0xFF, (alto >> 8) & 0xFF
+          ];
+          const raster = new Uint8Array(header.length + bytesPorFila * alto);
+          raster.set(header, 0);
+
+          let offset = header.length;
+          for (let y = 0; y < alto; y++) {
+            for (let xByte = 0; xByte < bytesPorFila; xByte++) {
+              let byteVal = 0;
+              for (let bit = 0; bit < 8; bit++) {
+                const x = xByte * 8 + bit;
+                const idx = (y * ancho + x) * 4;
+                const r = imgData[idx], g = imgData[idx + 1], b = imgData[idx + 2], a = imgData[idx + 3];
+                const gris = (0.299 * r + 0.587 * g + 0.114 * b);
+                if (a > 128 && gris < 160) {
+                  byteVal |= (1 << (7 - bit));
+                }
+              }
+              raster[offset++] = byteVal;
+            }
+          }
+          resolve(raster);
+        };
+        img.onerror = () => resolve(new Uint8Array(0));
+        img.src = imgSrc;
+      });
+    }
+
+    async function conectarEImprimirBluetooth(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa, logoSrc) {
+      if (!navigator.bluetooth) {
+        return alert("Tu navegador no soporta Web Bluetooth o la página no está en HTTPS. Usa Google Chrome en Android sobre HTTPS.");
+      }
+
+      try {
+        const serviciosConocidos = [
+          "000018f0-0000-1000-8000-00805f9b34fb",
+          "0000ff00-0000-1000-8000-00805f9b34fb",
+          "49535343-fe7d-4ae5-8fa9-9fafd205e455",
+          "e7810a71-73ae-499d-8c15-faa9aef0c3f2"
+        ];
+
+        if (!bleDeviceCache || !bleDeviceCache.gatt.connected) {
+          bleDeviceCache = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: serviciosConocidos
+          });
+          const server = await bleDeviceCache.gatt.connect();
+          const services = await server.getPrimaryServices();
+
+          bleCharacteristicCache = null;
+          for (const service of services) {
+            const chars = await service.getCharacteristics();
+            for (const c of chars) {
+              if (c.properties.write || c.properties.writeWithoutResponse) {
+                bleCharacteristicCache = c;
+                break;
+              }
+            }
+            if (bleCharacteristicCache) break;
+          }
+        }
+
+        if (!bleCharacteristicCache) {
+          return alert("Se conectó al dispositivo, pero no se encontró un canal de impresión BLE compatible. Si tu ticketera es Bluetooth Clásico (SPP), usa la opción 2 (Thermer).");
+        }
+
+        const encoder = new TextEncoder();
+        const bytesLogo = await imagenABytesEscPos(logoSrc, 220);
+        const textoLimpio = limpiarTextoEscPos(
+          generarTextoTicketPlano(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa)
+        );
+
+        const initCmd = new Uint8Array([0x1B, 0x40]);
+        const alignLeft = new Uint8Array([0x1B, 0x61, 0x00, 0x0A]);
+        const bytesTexto = encoder.encode(textoLimpio + "\n\n");
+        const cutCmd = new Uint8Array([0x1D, 0x56, 0x00]);
+
+        const paquete = new Uint8Array(initCmd.length + bytesLogo.length + alignLeft.length + bytesTexto.length + cutCmd.length);
+        let pos = 0;
+        paquete.set(initCmd, pos); pos += initCmd.length;
+        paquete.set(bytesLogo, pos); pos += bytesLogo.length;
+        paquete.set(alignLeft, pos); pos += alignLeft.length;
+        paquete.set(bytesTexto, pos); pos += bytesTexto.length;
+        paquete.set(cutCmd, pos);
+
+        const chunkSize = 20;
+        for (let i = 0; i < paquete.length; i += chunkSize) {
+          const chunk = paquete.slice(i, i + chunkSize);
+          if (bleCharacteristicCache.properties.writeWithoutResponse) {
+            await bleCharacteristicCache.writeValueWithoutResponse(chunk);
+          } else {
+            await bleCharacteristicCache.writeValue(chunk);
+          }
+          await new Promise(r => setTimeout(r, 15));
+        }
+
+        alert("¡Ticket enviado directamente a la ticketera Bluetooth!");
+      } catch (err) {
+        bleDeviceCache = null;
+        bleCharacteristicCache = null;
+        alert("No se pudo imprimir por Bluetooth directo: " + err.message);
+      }
+    }
+
     function generarTextoTicketPlano(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa) {
       let lineas = [];
-      // Espacio superior equivalente a ~1.8 cm para que la ticketera avance antes del encabezado
       lineas.push("");
       lineas.push(nombreNegocio.toUpperCase());
       lineas.push("RUC: " + rucEmpresa);
@@ -784,7 +922,7 @@
       return lineas.join("\n");
     }
 
-    function imprimirUltimoComprobante() {
+    async function imprimirUltimoComprobante() {
       if (!ultimaVentaRegistrada) return alert("No hay ninguna venta registrada recientemente en esta sesión.");
       
       let tipoComprobante = prompt("¿Qué desea emitir?\n1. Boleta Electrónica\n2. Factura Electrónica", "1");
@@ -805,20 +943,26 @@
 
       if (esDispositivoMovil()) {
         let destinoMovil = prompt(
-          "Modo de impresión en celular:\n1. Enviar directo a app Thermer\n2. Vista ticketera térmica 58mm en Chrome\n3. Vista ticketera térmica 80mm en Chrome",
-          "2"
+          "Modo de impresión en celular:\n1. Bluetooth Directo desde Web (Sin APK - BLE)\n2. Enviar directo a app Thermer\n3. Vista ticketera térmica 58mm en Chrome\n4. Vista ticketera térmica 80mm en Chrome",
+          "1"
         );
         if (destinoMovil === null) return;
         if (destinoMovil === "1") {
+          await conectarEImprimirBluetooth(
+            ultimaVentaRegistrada, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa, logoSrc
+          );
+          return;
+        }
+        if (destinoMovil === "2") {
           const textoTicket = generarTextoTicketPlano(ultimaVentaRegistrada, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa);
           const intentUrl = "intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.TEXT=" +
             encodeURIComponent(textoTicket) + ";package=thermer.app;end";
           window.location.href = intentUrl;
           return;
         }
-        var anchoTicketera = (destinoMovil === "3") ? "80mm" : "58mm";
-        var anchoPx = (destinoMovil === "3") ? 380 : 220;
-        var tamFuente = (destinoMovil === "3") ? "12px" : "10px";
+        var anchoTicketera = (destinoMovil === "4") ? "80mm" : "58mm";
+        var anchoPx = (destinoMovil === "4") ? 380 : 220;
+        var tamFuente = (destinoMovil === "4") ? "12px" : "10px";
       } else {
         var anchoTicketera = "58mm";
         var anchoPx = 220;
@@ -827,7 +971,7 @@
 
       let ventanaImpresion = window.open('', '_blank', `width=${anchoPx + 40},height=650`);
       if (!ventanaImpresion) {
-        return alert("El navegador bloqueó la ventana emergente. Permite popups para este sitio o usa Thermer.");
+        return alert("El navegador bloqueó la ventana emergente. Permite popups para este sitio o usa Bluetooth directo.");
       }
 
       const montoPagadoTxt = Number(ultimaVentaRegistrada.montoPagado ?? ultimaVentaRegistrada.total).toFixed(2);
@@ -858,21 +1002,28 @@
               word-wrap: break-word;
             }
             .ticket-wrapper {
-              padding-top: 1mm; /* 1.8 cm de avance en blanco para que no corte el logo */
+              padding-top: 1mm;
               padding-left: 3mm;
               padding-right: 3mm;
               padding-bottom: 6mm;
             }
-            .logo-spacer {
-              height: 2mm;
-              display: block;
+            .logo-box {
+              width: 100%;
+              text-align: center;
+              margin: 0 auto 4px auto;
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
             }
             .logo-img {
-              max-width: 90px;
+              width: 110px;
+              max-width: 80%;
               height: auto;
-              display: block;
-              margin: 0 auto 4px auto;
+              max-height: 55px;
+              object-fit: contain;
+              display: inline-block;
               filter: grayscale(100%) contrast(220%) brightness(85%);
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
             }
             .text-center { text-align: center; }
             .text-right { text-align: right; }
@@ -890,9 +1041,10 @@
         </head>
         <body>
           <div class="ticket-wrapper">
-            <div class="logo-spacer">&nbsp;</div>
             <div class="text-center">
-              <img src="${logoSrc}" class="logo-img" onerror="this.style.display='none'"/>
+              <div class="logo-box">
+                <img id="ticket-logo" src="${logoSrc}" class="logo-img" onerror="this.style.display='none'"/>
+              </div>
               <h3>${nombreNegocio.toUpperCase()}</h3>
               <p>RUC: ${rucEmpresa}<br>${direccionEmpresa}<br>AUTORIZADO POR SUNAT</p>
               <hr>
@@ -940,10 +1092,19 @@
 
       ventanaImpresion.document.write(htmlContenido);
       ventanaImpresion.document.close();
-      setTimeout(() => {
+
+      const lanzarImpresion = () => {
         ventanaImpresion.focus();
         ventanaImpresion.print();
-      }, 600);
+      };
+
+      const imgLogo = ventanaImpresion.document.getElementById("ticket-logo");
+      if (imgLogo && !imgLogo.complete) {
+        imgLogo.onload = () => setTimeout(lanzarImpresion, 200);
+        imgLogo.onerror = () => setTimeout(lanzarImpresion, 200);
+      } else {
+        setTimeout(lanzarImpresion, 300);
+      }
     }
 
     function renderClientes() {
