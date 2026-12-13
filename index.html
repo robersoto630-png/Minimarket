@@ -35,17 +35,20 @@
     th { background: #f8f9fa; }
     .quick-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
     .btn-quick { padding: 12px 5px; background: #e3f2fd; border: 1px solid #90caf9; border-radius: 4px; font-weight: bold; cursor: pointer; text-align: center; }
-    .modal { display: none; position: fixed; z-index: 999; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
-    .modal-content { background: white; margin: 10% auto; padding: 20px; width: 90%; max-width: 450px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+    .modal { display: none; position: fixed; z-index: 999; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); overflow-y: auto; }
+    .modal-content { background: white; margin: 5% auto; padding: 20px; width: 90%; max-width: 450px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+    .pago-box { background: #ffffff; border: 1px solid #ced4da; padding: 10px; border-radius: 5px; margin-top: 8px; }
+    .vuelto-display { font-size: 16px; font-weight: bold; color: #155724; background: #d4edda; padding: 8px; border-radius: 4px; margin-top: 6px; text-align: center; }
+    .vuelto-falta { color: #721c24; background: #f8d7da; }
   </style>
 </head>
 <body>
 
-  <div class="version-badge">Versión: v3.14</div>
+  <div class="version-badge">Versión: v3.15</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
-    <h2 style="margin-top:0;">POS Login</h2>
+    <h2 id="login-brand-title" style="margin-top:0;">POS Login</h2>
     <label>Monto de Caja Inicial S/ (Apertura)</label>
     <input type="number" id="caja-inicial" value="100.00" step="0.01">
     <label>Usuario</label>
@@ -58,11 +61,11 @@
   <!-- APLICACIÓN PRINCIPAL -->
   <div id="app-view" style="display:none;">
     <div class="header">
-      <h3 style="margin:0;">Minimarket POS Pro</h3>
+      <h3 id="app-brand-title" style="margin:0;">Minimarket POS Pro</h3>
       <div style="display:flex; align-items:center;">
         <span id="user-display"></span>
         <button class="btn-refresh" onclick="cargarDatosBD(true)">🔄 Actualizar</button>
-        <button id="btn-config-sunat" class="btn-gear" style="display:none;" onclick="abrirConfigSunat()" title="Configuración SUNAT">⚙️</button>
+        <button id="btn-config-sunat" class="btn-gear" style="display:none;" onclick="abrirConfigSunat()" title="Configuración Negocio y SUNAT">⚙️</button>
         <button class="btn btn-danger" style="margin-left:10px; padding:4px 8px;" onclick="location.reload()">Salir</button>
       </div>
     </div>
@@ -102,7 +105,7 @@
             <thead><tr><th>Producto</th><th>Cant</th><th>Total</th><th>X</th></tr></thead>
             <tbody></tbody>
           </table>
-          <h2 id="lbl-total" style="color:#0056b3;">Total: S/ 0.00</h2>
+          <h2 id="lbl-total" style="color:#0056b3; margin-bottom:8px;">Total: S/ 0.00</h2>
           
           <label>Método de Pago:</label>
           <select id="pay-mode" onchange="toggleClienteCredito(this.value)">
@@ -116,6 +119,16 @@
           <div id="box-credito" style="display:none; margin-top:5px;">
             <label>Cliente a Crédito:</label>
             <select id="sel-cliente-credito"></select>
+          </div>
+
+          <!-- PAGO Y VUELTO -->
+          <div id="box-pago-vuelto" class="pago-box">
+            <label style="font-weight:bold; font-size:13px;">Monto con el que paga (S/):</label>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input type="number" id="monto-pagado" step="0.10" min="0" placeholder="0.00" oninput="calcularVuelto()" style="margin:0; font-size:15px; font-weight:bold;">
+              <button type="button" class="btn btn-warning" onclick="establecerPagoExacto()" style="margin:0; white-space:nowrap; padding:8px 10px;">💵 Pago Exacto</button>
+            </div>
+            <div id="lbl-vuelto" class="vuelto-display">Vuelto: S/ 0.00</div>
           </div>
 
           <button id="btn-cobrar" class="btn" style="width:100%; margin-top:10px; background:#007bff;" onclick="procesarPago()">Cobrar Venta</button>
@@ -304,12 +317,17 @@
     </div>
   </div>
 
-  <!-- MODAL CONFIGURACION SUNAT -->
+  <!-- MODAL CONFIGURACION NEGOCIO Y SUNAT -->
   <div id="modal-sunat" class="modal">
     <div class="modal-content">
-      <h3>⚙️ Configuración Facturación Electrónica SUNAT</h3>
+      <h3>⚙️ Configuración del Negocio y SUNAT</h3>
+      <label>Nombre del Negocio (Web y Comprobantes):</label>
+      <input type="text" id="sunat-nombre" placeholder="Ej. Minimarket POS Pro">
       <label>RUC de la Empresa:</label>
       <input type="text" id="sunat-ruc" placeholder="Ej. 20123456789">
+      <label>Dirección del Local (Impresión):</label>
+      <input type="text" id="sunat-direccion" placeholder="Ej. Av. Principal 123 - Lima">
+      <hr style="margin:12px 0;">
       <label>Usuario Secundario SOL:</label>
       <input type="text" id="sunat-user" placeholder="USUARIO01">
       <label>Clave SOL:</label>
@@ -317,7 +335,7 @@
       <label>Token / API Key (Proveedor OSE/PSE):</label>
       <input type="text" id="sunat-token" placeholder="Token API...">
       <div style="display:flex; gap:10px; margin-top:15px;">
-        <button class="btn" style="flex:1;" onclick="guardarConfigSunat()">Guardar Credenciales</button>
+        <button class="btn" style="flex:1;" onclick="guardarConfigSunat()">Guardar Configuración</button>
         <button class="btn btn-danger" style="flex:1;" onclick="cerrarConfigSunat()">Cancelar</button>
       </div>
     </div>
@@ -335,7 +353,36 @@
     let montoCajaInicial = 100.00;
     let html5QrCode = null;
     let ultimaVentaRegistrada = null;
-    let sunatConfig = { ruc: "20123456789", usuarioSol: "", claveSol: "", tokenApi: "" };
+    let sunatConfig = {
+      nombreNegocio: "Minimarket POS Pro",
+      ruc: "20123456789",
+      direccion: "Av. Principal 123 - Lima",
+      usuarioSol: "",
+      claveSol: "",
+      tokenApi: ""
+    };
+
+    function cargarConfigLocal() {
+      try {
+        const guardado = localStorage.getItem("pos_negocio_config");
+        if (guardado) {
+          const parsed = JSON.parse(guardado);
+          sunatConfig = { ...sunatConfig, ...parsed };
+        }
+      } catch (e) {}
+      aplicarBrandingNegocio();
+    }
+
+    function aplicarBrandingNegocio() {
+      const nombre = (sunatConfig.nombreNegocio && sunatConfig.nombreNegocio.trim()) ? sunatConfig.nombreNegocio.trim() : "Minimarket POS Pro";
+      document.title = nombre;
+      const appTitle = document.getElementById("app-brand-title");
+      if (appTitle) appTitle.innerText = nombre;
+      const loginTitle = document.getElementById("login-brand-title");
+      if (loginTitle) loginTitle.innerText = nombre + " - Login";
+    }
+
+    cargarConfigLocal();
 
     async function cargarDatosBD(mostrarAviso = false) {
       try {
@@ -346,8 +393,15 @@
           codigosBarra = data.codigosBarra || [];
           clientes = data.clientes || [];
           cortesZ = data.cortes || [];
-          if (data.sunatConfig && data.sunatConfig.ruc) {
-            sunatConfig = data.sunatConfig;
+          if (data.sunatConfig) {
+            sunatConfig = {
+              ...sunatConfig,
+              ...data.sunatConfig,
+              nombreNegocio: data.sunatConfig.nombreNegocio || sunatConfig.nombreNegocio,
+              direccion: data.sunatConfig.direccion || sunatConfig.direccion
+            };
+            localStorage.setItem("pos_negocio_config", JSON.stringify(sunatConfig));
+            aplicarBrandingNegocio();
           }
           generarIdAutomatico();
           renderizarTodo();
@@ -469,13 +523,16 @@
       document.getElementById("app-view").style.display = "block";
       document.getElementById("user-display").innerText = `${u} (${rol}) | Caja: S/ ${montoCajaInicial.toFixed(2)}`;
       document.getElementById("corte-inicial").value = montoCajaInicial.toFixed(2);
+      aplicarBrandingNegocio();
 
       cargarDatosBD();
     }
 
     function abrirConfigSunat() {
       if (usuarioActual.rol !== "Administrador") return alert("Acceso restringido solo al Administrador.");
+      document.getElementById("sunat-nombre").value = sunatConfig.nombreNegocio || "Minimarket POS Pro";
       document.getElementById("sunat-ruc").value = sunatConfig.ruc || "";
+      document.getElementById("sunat-direccion").value = sunatConfig.direccion || "";
       document.getElementById("sunat-user").value = sunatConfig.usuarioSol || "";
       document.getElementById("sunat-pass").value = sunatConfig.claveSol || "";
       document.getElementById("sunat-token").value = sunatConfig.tokenApi || "";
@@ -488,14 +545,18 @@
 
     async function guardarConfigSunat() {
       const payload = {
+        nombreNegocio: document.getElementById("sunat-nombre").value.trim() || "Minimarket POS Pro",
         ruc: document.getElementById("sunat-ruc").value.trim(),
+        direccion: document.getElementById("sunat-direccion").value.trim(),
         usuarioSol: document.getElementById("sunat-user").value.trim(),
         claveSol: document.getElementById("sunat-pass").value.trim(),
         tokenApi: document.getElementById("sunat-token").value.trim()
       };
       await enviarServidor("guardarSunatConfig", payload);
       sunatConfig = payload;
-      alert("¡Configuración SUNAT guardada correctamente!");
+      localStorage.setItem("pos_negocio_config", JSON.stringify(sunatConfig));
+      aplicarBrandingNegocio();
+      alert("¡Configuración guardada correctamente!");
       cerrarConfigSunat();
     }
 
@@ -583,48 +644,106 @@
       renderCarrito();
     }
 
+    function obtenerTotalCarrito() {
+      return carrito.reduce((acc, i) => acc + i.total, 0);
+    }
+
+    function calcularVuelto() {
+      const total = obtenerTotalCarrito();
+      const inputPagado = document.getElementById("monto-pagado");
+      const lblVuelto = document.getElementById("lbl-vuelto");
+      const pagado = parseFloat(inputPagado.value);
+
+      if (isNaN(pagado) || inputPagado.value === "") {
+        lblVuelto.classList.remove("vuelto-falta");
+        lblVuelto.innerText = "Vuelto: S/ 0.00";
+        return;
+      }
+
+      const diferencia = pagado - total;
+      if (diferencia < -0.009) {
+        lblVuelto.classList.add("vuelto-falta");
+        lblVuelto.innerText = `Falta: S/ ${Math.abs(diferencia).toFixed(2)}`;
+      } else {
+        lblVuelto.classList.remove("vuelto-falta");
+        lblVuelto.innerText = `Vuelto: S/ ${Math.max(0, diferencia).toFixed(2)}`;
+      }
+    }
+
+    function establecerPagoExacto() {
+      const total = obtenerTotalCarrito();
+      document.getElementById("monto-pagado").value = total.toFixed(2);
+      calcularVuelto();
+    }
+
     function renderCarrito() {
       const tbody = document.querySelector("#tbl-cart tbody");
       tbody.innerHTML = "";
       let total = 0;
       carrito.forEach((item, idx) => {
         total += item.total;
-        let vencSub = item.fechaVencimiento ? `<br><small style="color:#666;">Venc: ${item.fechaVencimiento}</small>` : "";
+        let vencSub = item.fechaVencimiento ? `<br><small style="color:#333;">Venc: ${item.fechaVencimiento}</small>` : "";
         tbody.innerHTML += `<tr><td>${item.descripcion}${vencSub}</td><td>${item.cantidad}</td><td>S/ ${item.total.toFixed(2)}</td><td><button onclick="carrito.splice(${idx},1); renderCarrito();">X</button></td></tr>`;
       });
       document.getElementById("lbl-total").innerText = "Total: S/ " + total.toFixed(2);
+      calcularVuelto();
       renderTopSellers();
     }
 
     function toggleClienteCredito(val) {
       document.getElementById("box-credito").style.display = (val === "Crédito") ? "block" : "none";
+      if (val !== "Efectivo" && val !== "Crédito") {
+        establecerPagoExacto();
+      }
     }
 
     async function procesarPago() {
       if (carrito.length === 0) return alert("El carrito está vacío.");
       const modo = document.getElementById("pay-mode").value;
       const cliente = document.getElementById("sel-cliente-credito").value;
+      const totalVenta = obtenerTotalCarrito();
 
       if (modo === "Crédito" && !cliente) return alert("Seleccione un cliente para crédito.");
 
-      const payload = { items: carrito, cajero: usuarioActual.usuario, metodoPago: modo, clienteNombre: cliente };
+      let montoPagado = parseFloat(document.getElementById("monto-pagado").value);
+      if (modo === "Crédito") {
+        montoPagado = 0;
+      } else if (isNaN(montoPagado) || document.getElementById("monto-pagado").value === "") {
+        montoPagado = totalVenta;
+      } else if (montoPagado < totalVenta - 0.009) {
+        return alert(`El monto pagado (S/ ${montoPagado.toFixed(2)}) es menor al total (S/ ${totalVenta.toFixed(2)}).`);
+      }
+
+      const vueltoCalculado = modo === "Crédito" ? 0 : Math.max(0, montoPagado - totalVenta);
+
+      const payload = {
+        items: carrito,
+        cajero: usuarioActual.usuario,
+        metodoPago: modo,
+        clienteNombre: cliente,
+        montoPagado: montoPagado,
+        vuelto: vueltoCalculado
+      };
 
       const res = await enviarServidor("registrarVenta", payload);
       if (res && res.status === "SUCCESS") {
         ultimaVentaRegistrada = {
           idVenta: res.idVenta,
           items: [...carrito],
-          total: carrito.reduce((acc, i) => acc + i.total, 0),
+          total: totalVenta,
+          montoPagado: montoPagado,
+          vuelto: vueltoCalculado,
           cajero: usuarioActual.usuario,
           metodoPago: modo,
           fecha: new Date().toLocaleString()
         };
-        alert("¡Venta registrada con éxito!");
+        alert(`¡Venta registrada con éxito!\nTotal: S/ ${totalVenta.toFixed(2)} | Pagó: S/ ${montoPagado.toFixed(2)} | Vuelto: S/ ${vueltoCalculado.toFixed(2)}`);
         if (confirm("¿Deseas imprimir el comprobante electrónico de esta venta ahora?")) {
           imprimirUltimoComprobante();
         }
       }
       carrito = [];
+      document.getElementById("monto-pagado").value = "";
       renderCarrito();
       setTimeout(() => cargarDatosBD(false), 1000);
     }
@@ -633,11 +752,16 @@
       return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     }
 
-    function generarTextoTicketPlano(venta, tipoComprobante, serieFacturaTxt, rucEmpresa) {
+    function generarTextoTicketPlano(venta, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa) {
       let lineas = [];
-      lineas.push("MINIMARKET POS PRO");
+      // Espacio superior equivalente a ~1.8 cm para que la ticketera avance antes del encabezado
+      lineas.push("");
+      lineas.push("");
+      lineas.push("");
+      lineas.push("");
+      lineas.push(nombreNegocio.toUpperCase());
       lineas.push("RUC: " + rucEmpresa);
-      lineas.push("Av. Principal 123 - Lima");
+      lineas.push(direccionEmpresa);
       lineas.push("AUTORIZADO POR SUNAT");
       lineas.push("--------------------------------");
       lineas.push(tipoComprobante === "2" ? "FACTURA ELECTRONICA" : "BOLETA DE VENTA ELECTRONICA");
@@ -655,6 +779,8 @@
       lineas.push("--------------------------------");
       lineas.push("METODO PAGO: " + venta.metodoPago);
       lineas.push("TOTAL A PAGAR: S/ " + Number(venta.total).toFixed(2));
+      lineas.push("MONTO PAGADO:  S/ " + Number(venta.montoPagado ?? venta.total).toFixed(2));
+      lineas.push("VUELTO:        S/ " + Number(venta.vuelto ?? 0).toFixed(2));
       lineas.push("--------------------------------");
       lineas.push("Gracias por su compra!");
       lineas.push("\n\n");
@@ -670,7 +796,9 @@
       let numComprobante = ultimaVentaRegistrada.idVenta;
       let serieFacturaTxt = "";
       let logoSrc = "boleta.jfif";
+      let nombreNegocio = (sunatConfig.nombreNegocio && sunatConfig.nombreNegocio.trim()) ? sunatConfig.nombreNegocio.trim() : "Minimarket POS Pro";
       let rucEmpresa = sunatConfig.ruc || "20123456789";
+      let direccionEmpresa = (sunatConfig.direccion && sunatConfig.direccion.trim()) ? sunatConfig.direccion.trim() : "Av. Principal 123 - Lima";
       
       if (tipoComprobante === "2") {
         logoSrc = "factura.jfif";
@@ -681,10 +809,11 @@
       if (esDispositivoMovil()) {
         let destinoMovil = prompt(
           "Modo de impresión en celular:\n1. Enviar directo a app Thermer\n2. Vista ticketera térmica 58mm en Chrome\n3. Vista ticketera térmica 80mm en Chrome",
-          "1"
+          "2"
         );
+        if (destinoMovil === null) return;
         if (destinoMovil === "1") {
-          const textoTicket = generarTextoTicketPlano(ultimaVentaRegistrada, tipoComprobante, serieFacturaTxt, rucEmpresa);
+          const textoTicket = generarTextoTicketPlano(ultimaVentaRegistrada, tipoComprobante, serieFacturaTxt, nombreNegocio, rucEmpresa, direccionEmpresa);
           const intentUrl = "intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.TEXT=" +
             encodeURIComponent(textoTicket) + ";package=thermer.app;end";
           window.location.href = intentUrl;
@@ -699,52 +828,86 @@
         var tamFuente = "10px";
       }
 
-      let ventanaImpresion = window.open('', '_blank', `width=${anchoPx + 40},height=600`);
+      let ventanaImpresion = window.open('', '_blank', `width=${anchoPx + 40},height=650`);
       if (!ventanaImpresion) {
         return alert("El navegador bloqueó la ventana emergente. Permite popups para este sitio o usa Thermer.");
       }
+
+      const montoPagadoTxt = Number(ultimaVentaRegistrada.montoPagado ?? ultimaVentaRegistrada.total).toFixed(2);
+      const vueltoTxt = Number(ultimaVentaRegistrada.vuelto ?? 0).toFixed(2);
 
       let htmlContenido = `
         <html>
         <head>
           <title>Comprobante Electrónico</title>
           <style>
-            @page { size: ${anchoTicketera} auto; margin: 2mm; }
-            * { box-sizing: border-box; }
-            body {
+            @page { size: ${anchoTicketera} auto; margin: 0; }
+            * {
+              box-sizing: border-box;
+              color: #000000 !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            html, body {
+              margin: 0 auto;
+              padding: 0;
+              background: #ffffff !important;
+              color: #000000 !important;
               font-family: 'Courier New', Courier, monospace;
               font-size: ${tamFuente};
+              font-weight: bold;
               width: ${anchoTicketera};
               max-width: ${anchoPx}px;
-              margin: 0 auto;
-              padding: 4px;
-              background: white;
-              color: black;
               word-wrap: break-word;
+            }
+            .ticket-wrapper {
+              padding-top: 18mm; /* 1.8 cm de avance en blanco para que no corte el logo */
+              padding-left: 3mm;
+              padding-right: 3mm;
+              padding-bottom: 6mm;
+            }
+            .logo-spacer {
+              height: 2mm;
+              display: block;
+            }
+            .logo-img {
+              max-width: 90px;
+              height: auto;
+              display: block;
+              margin: 0 auto 4px auto;
+              filter: grayscale(100%) contrast(220%) brightness(85%);
             }
             .text-center { text-align: center; }
             .text-right { text-align: right; }
-            h3, h4, p { margin: 4px 0; }
-            hr { border: none; border-top: dashed 1px #000; margin: 6px 0; }
+            h3, h4, p { margin: 3px 0; color: #000000 !important; font-weight: bold; }
+            hr { border: none; border-top: 1.5px dashed #000000 !important; margin: 6px 0; }
             table { width: 100%; border-collapse: collapse; }
-            th, td { font-size: ${tamFuente}; padding: 2px 0; vertical-align: top; }
+            th, td {
+              font-size: ${tamFuente};
+              padding: 2px 0;
+              vertical-align: top;
+              color: #000000 !important;
+              font-weight: bold;
+            }
           </style>
         </head>
         <body>
-          <div class="text-center">
-            <img src="${logoSrc}" style="max-width: 80px; height: auto;" onerror="this.style.display='none'"/>
-            <h3>MINIMARKET POS PRO</h3>
-            <p>RUC: ${rucEmpresa}<br>Av. Principal 123 - Lima<br><b>AUTORIZADO POR SUNAT</b></p>
+          <div class="ticket-wrapper">
+            <div class="logo-spacer">&nbsp;</div>
+            <div class="text-center">
+              <img src="${logoSrc}" class="logo-img" onerror="this.style.display='none'"/>
+              <h3>${nombreNegocio.toUpperCase()}</h3>
+              <p>RUC: ${rucEmpresa}<br>${direccionEmpresa}<br>AUTORIZADO POR SUNAT</p>
+              <hr>
+              <h4>${tipoComprobante === "2" ? "FACTURA ELECTRÓNICA" : "BOLETA DE VENTA ELECTRÓNICA"}</h4>
+              <p>${tipoComprobante === "2" ? serieFacturaTxt : 'N° ' + numComprobante}<br>Fecha: ${ultimaVentaRegistrada.fecha}<br>Cajero: ${ultimaVentaRegistrada.cajero}</p>
+            </div>
             <hr>
-            <h4>${tipoComprobante === "2" ? "FACTURA ELECTRÓNICA" : "BOLETA DE VENTA ELECTRÓNICA"}</h4>
-            <p><b>${tipoComprobante === "2" ? serieFacturaTxt : 'N° ' + numComprobante}</b><br>Fecha: ${ultimaVentaRegistrada.fecha}<br>Cajero: ${ultimaVentaRegistrada.cajero}</p>
-          </div>
-          <hr>
-          <table>
-            <thead>
-              <tr><th>Cant. Descripción</th><th class="text-right">Total</th></tr>
-            </thead>
-            <tbody>
+            <table>
+              <thead>
+                <tr><th>Cant. Descripción</th><th class="text-right">Total</th></tr>
+              </thead>
+              <tbody>
       `;
 
       ultimaVentaRegistrada.items.forEach(i => {
@@ -760,16 +923,19 @@
       });
 
       htmlContenido += `
-            </tbody>
-          </table>
-          <hr>
-          <table>
-            <tr><td><b>METODO PAGO:</b></td><td class="text-right">${ultimaVentaRegistrada.metodoPago}</td></tr>
-            <tr><td><b>TOTAL A PAGAR:</b></td><td class="text-right"><b>S/. ${Number(ultimaVentaRegistrada.total).toFixed(2)}</b></td></tr>
-          </table>
-          <hr>
-          <div class="text-center">
-            <p>Representación Impresa de Comprobante Electrónico<br>Consulte su documento en el portal SUNAT<br>¡Gracias por su compra!</p>
+              </tbody>
+            </table>
+            <hr>
+            <table>
+              <tr><td>MÉTODO PAGO:</td><td class="text-right">${ultimaVentaRegistrada.metodoPago}</td></tr>
+              <tr><td>TOTAL A PAGAR:</td><td class="text-right">S/. ${Number(ultimaVentaRegistrada.total).toFixed(2)}</td></tr>
+              <tr><td>MONTO PAGADO:</td><td class="text-right">S/. ${montoPagadoTxt}</td></tr>
+              <tr><td>VUELTO:</td><td class="text-right">S/. ${vueltoTxt}</td></tr>
+            </table>
+            <hr>
+            <div class="text-center">
+              <p>Representación Impresa de Comprobante Electrónico<br>Consulte su documento en el portal SUNAT<br>¡Gracias por su compra!</p>
+            </div>
           </div>
         </body>
         </html>
@@ -780,7 +946,7 @@
       setTimeout(() => {
         ventanaImpresion.focus();
         ventanaImpresion.print();
-      }, 500);
+      }, 600);
     }
 
     function renderClientes() {
