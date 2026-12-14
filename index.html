@@ -46,11 +46,14 @@
     input, select, textarea { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; }
     .btn { padding: 9px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; background: #28a745; margin-top: 5px; }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-sm { padding: 4px 8px; font-size: 12px; margin-top: 0; }
+    .btn-sm { padding: 4px 8px; font-size: 12px; margin-top: 2px; margin-bottom: 2px; }
     .btn-danger { background: #dc3545; }
     .btn-info { background: #17a2b8; }
     .btn-warning { background: #ffc107; color: black; }
     .btn-purple { background: #6f42c1; color: white; }
+    .btn-wa { background: #25D366; color: white; }
+    .btn-wa-dark { background: #128C7E; color: white; }
+    .btn-prefix { background: #e2e8f0; color: #1e293b; border: 1px solid #cbd5e1; padding: 2px 6px; font-size: 11px; border-radius: 4px; cursor: pointer; font-weight: bold; }
     .btn-excel { background: #1D6F42; color: white; }
     .btn-camara { background: #6f42c1; color: white; margin-top: 5px; width: 100%; }
     .btn-refresh { background: #17a2b8; color: white; padding: 4px 10px; font-size: 12px; margin-left: 6px; border-radius: 4px; border: none; cursor: pointer; }
@@ -77,13 +80,14 @@
     .vuelto-falta { color: #721c24; background: #f8d7da; }
     .cat-row { display: flex; gap: 6px; align-items: center; }
     .cat-row select { flex: 1; }
+    .acciones-cli { display: flex; flex-wrap: wrap; gap: 4px; }
   </style>
 </head>
 <body>
 
   <div id="toast-impresion" class="toast-impresion"></div>
   <div id="bday-dock" class="bday-dock"></div>
-  <div class="version-badge">Versión: v4.0</div>
+  <div class="version-badge">Versión: v4.1</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -199,26 +203,42 @@
           <input type="text" id="cli-nom" placeholder="Nombre completo">
           <label>DNI / RUC:</label>
           <input type="text" id="cli-dni" placeholder="DNI / RUC">
-          <label>Teléfono:</label>
-          <input type="text" id="cli-tel" placeholder="Teléfono">
+          <label>Prefijo País + Teléfono (WhatsApp):</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="text" id="cli-prefijo" value="+51" list="lista-prefijos-pais" style="width:95px; font-weight:bold; text-align:center;" title="Código de país (Por defecto +51)">
+            <datalist id="lista-prefijos-pais">
+              <option value="+51">Perú (+51)</option>
+              <option value="+54">Argentina (+54)</option>
+              <option value="+591">Bolivia (+591)</option>
+              <option value="+55">Brasil (+55)</option>
+              <option value="+56">Chile (+56)</option>
+              <option value="+57">Colombia (+57)</option>
+              <option value="+593">Ecuador (+593)</option>
+              <option value="+34">España (+34)</option>
+              <option value="+1">EE.UU./Canadá (+1)</option>
+              <option value="+52">México (+52)</option>
+              <option value="+58">Venezuela (+58)</option>
+            </datalist>
+            <input type="text" id="cli-tel" placeholder="987654321" style="flex:1;">
+          </div>
           <label>Fecha de Cumpleaños:</label>
           <input type="date" id="cli-cumple">
           <label>Límite de Crédito S/:</label>
           <input type="number" id="cli-lim" placeholder="Límite de Crédito S/">
           <button class="btn" onclick="guardarCliente()">Guardar Cliente</button>
         </div>
-        <div class="flex-2">
+        <div class="flex-2" style="overflow-x:auto;">
           <h4>Clientes, Compras del Mes y Saldo Deudor</h4>
           <table id="tbl-clientes">
             <thead>
               <tr>
                 <th>Cliente / DNI</th>
-                <th>Teléfono</th>
+                <th>WhatsApp / País</th>
                 <th>Cumpleaños</th>
                 <th>Compras Mes</th>
                 <th>Límite</th>
                 <th>Deuda</th>
-                <th>Acciones</th>
+                <th>Acciones y WhatsApp</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -450,9 +470,13 @@
   <!-- MODAL DETALLE DE COMPRAS Y DEUDA POR CLIENTE -->
   <div id="modal-detalle-cliente" class="modal">
     <div class="modal-content modal-lg">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
         <h3 id="titulo-detalle-cliente" style="margin:0;">Detalle de Cliente</h3>
-        <button class="btn btn-danger btn-sm" onclick="cerrarDetalleCliente()">Cerrar X</button>
+        <div style="display:flex; gap:6px;">
+          <button id="btn-modal-wa-total" class="btn btn-wa btn-sm">📲 WA Deuda Total</button>
+          <button id="btn-modal-wa-detalle" class="btn btn-wa-dark btn-sm">🧾 WA Detalle Deuda</button>
+          <button class="btn btn-danger btn-sm" onclick="cerrarDetalleCliente()">Cerrar X</button>
+        </div>
       </div>
       <div id="resumen-detalle-cliente" style="background:#f8f9fa; padding:10px; border-radius:5px; margin:10px 0; font-size:13px;"></div>
       <div style="display:flex; gap:8px; margin-bottom:8px;">
@@ -534,6 +558,155 @@
       claveSol: "",
       tokenApi: ""
     };
+
+    // --- GESTIÓN DE PREFIJOS TELEFÓNICOS POR CLIENTE (+51 POR DEFECTO) ---
+    let prefijosClientesMap = {};
+    try {
+      const savedPref = localStorage.getItem("pos_clientes_prefijos");
+      if (savedPref) prefijosClientesMap = JSON.parse(savedPref) || {};
+    } catch (e) {}
+
+    function normalizarPrefijoPais(pref) {
+      let limpio = String(pref || "+51").trim().replace(/\s+/g, "");
+      if (!limpio) return "+51";
+      if (!limpio.startsWith("+")) limpio = "+" + limpio.replace(/[^\d]/g, "");
+      else limpio = "+" + limpio.slice(1).replace(/[^\d]/g, "");
+      return limpio === "+" ? "+51" : limpio;
+    }
+
+    function obtenerPrefijoCliente(nombreCliente) {
+      const cli = clientes.find(c => c.nombre === nombreCliente);
+      if (cli && cli.prefijoPais) return normalizarPrefijoPais(cli.prefijoPais);
+      if (prefijosClientesMap[nombreCliente]) return normalizarPrefijoPais(prefijosClientesMap[nombreCliente]);
+      return "+51";
+    }
+
+    function guardarPrefijoClienteLocal(nombreCliente, prefijo) {
+      const norm = normalizarPrefijoPais(prefijo);
+      prefijosClientesMap[nombreCliente] = norm;
+      try {
+        localStorage.setItem("pos_clientes_prefijos", JSON.stringify(prefijosClientesMap));
+      } catch (e) {}
+      return norm;
+    }
+
+    function cambiarPrefijoCliente(nombreCliente) {
+      const actual = obtenerPrefijoCliente(nombreCliente);
+      const nuevo = prompt(
+        `Configurar código de país WhatsApp para "${nombreCliente}"\n(Ejemplos: +51 Perú, +54 Argentina, +56 Chile, +57 Colombia, +593 Ecuador, +34 España, +1 EE.UU.):`,
+        actual
+      );
+      if (nuevo === null) return;
+      const guardado = guardarPrefijoClienteLocal(nombreCliente, nuevo);
+      renderClientes();
+      mostrarToastImpresion(`✅ Prefijo de ${nombreCliente} actualizado a ${guardado}`, "success", 2800);
+    }
+
+    function construirNumeroWhatsApp(nombreCliente, telefonoRaw) {
+      const prefijo = obtenerPrefijoCliente(nombreCliente);
+      const prefijoDigitos = prefijo.replace(/[^\d]/g, "") || "51";
+      let telDigitos = String(telefonoRaw || "").replace(/[^\d]/g, "");
+      if (!telDigitos) return null;
+
+      // Si el usuario guardó el teléfono ya incluyendo el prefijo (ej. 51987654321), evitar duplicarlo
+      if (telDigitos.startsWith(prefijoDigitos) && telDigitos.length > prefijoDigitos.length + 6) {
+        return telDigitos;
+      }
+      // Si empieza con 0 nacional (ej. 0987654321), quitar el 0 inicial
+      if (telDigitos.startsWith("0")) {
+        telDigitos = telDigitos.replace(/^0+/, "");
+      }
+      return prefijoDigitos + telDigitos;
+    }
+
+    function enviarWhatsAppDeudaTotal(nombreCliente) {
+      const cli = clientes.find(c => c.nombre === nombreCliente);
+      if (!cli) return;
+
+      const numeroWa = construirNumeroWhatsApp(cli.nombre, cli.telefono);
+      if (!numeroWa) {
+        return alert(`El cliente "${cli.nombre}" no tiene un número de teléfono registrado.`);
+      }
+
+      const nombreNegocio = (sunatConfig.nombreNegocio && sunatConfig.nombreNegocio.trim()) ? sunatConfig.nombreNegocio.trim() : "Minimarket POS Pro";
+      const deuda = Number(cli.deudaActual || 0).toFixed(2);
+
+      const mensaje =
+        `Hola *${cli.nombre}*, te saludamos de *${nombreNegocio}*.\n\n` +
+        `Te informamos el estado de tu cuenta:\n` +
+        `💰 *Deuda Total Actual:* S/ ${deuda}\n\n` +
+        `¡Muchas gracias por tu preferencia!`;
+
+      const urlWa = `https://wa.me/${numeroWa}?text=${encodeURIComponent(mensaje)}`;
+      window.open(urlWa, "_blank");
+    }
+
+    async function enviarWhatsAppDetalleDeuda(nombreCliente) {
+      const cli = clientes.find(c => c.nombre === nombreCliente);
+      if (!cli) return;
+
+      const numeroWa = construirNumeroWhatsApp(cli.nombre, cli.telefono);
+      if (!numeroWa) {
+        return alert(`El cliente "${cli.nombre}" no tiene un número de teléfono registrado.`);
+      }
+
+      mostrarToastImpresion(`⏳ Preparando detalle de deuda de ${cli.nombre} para WhatsApp...`, "info", 0);
+
+      try {
+        const res = await fetch(`${URL_SCRIPT}?action=historialCliente&nombre=${encodeURIComponent(nombreCliente)}`);
+        const data = await res.json();
+
+        const nombreNegocio = (sunatConfig.nombreNegocio && sunatConfig.nombreNegocio.trim()) ? sunatConfig.nombreNegocio.trim() : "Minimarket POS Pro";
+        const deudaTotal = Number(cli.deudaActual || 0).toFixed(2);
+
+        let lineas = [];
+        lineas.push(`Hola *${cli.nombre}*, te saludamos de *${nombreNegocio}*.`);
+        lineas.push(`Este es el detalle de tu cuenta y compras:\n`);
+
+        const compras = (data && data.status === "SUCCESS" && Array.isArray(data.compras)) ? data.compras : [];
+        // Priorizar compras al Crédito si existen; si no, mostrar las compras registradas
+        const comprasCredito = compras.filter(c => String(c.metodoPago || "").toLowerCase().includes("crédito") || String(c.metodoPago || "").toLowerCase().includes("credito"));
+        const listaMostrar = comprasCredito.length > 0 ? comprasCredito : compras;
+
+        if (listaMostrar.length === 0) {
+          lineas.push(`• Sin compras detalladas registradas.`);
+        } else {
+          lineas.push(`📋 *COMPRAS POR FECHA:*`);
+          let sumaListado = 0;
+          // Mostrar hasta 25 registros recientes para no exceder límite de URL en WhatsApp
+          listaMostrar.slice(0, 25).forEach(item => {
+            const sub = Number(item.total || 0);
+            sumaListado += sub;
+            lineas.push(`▪ ${item.fecha} | ${item.cantidad}x ${item.descripcion} — *S/ ${sub.toFixed(2)}*`);
+          });
+          if (listaMostrar.length > 25) {
+            lineas.push(`_(...y ${listaMostrar.length - 25} registros anteriores)_`);
+          }
+          lineas.push(`\n🧾 *Total Compras Listadas:* S/ ${sumaListado.toFixed(2)}`);
+        }
+
+        const movs = (data && data.status === "SUCCESS" && Array.isArray(data.movimientosCredito)) ? data.movimientosCredito : [];
+        const abonos = movs.filter(m => Number(m.monto) < 0);
+        if (abonos.length > 0) {
+          lineas.push(`\n✅ *ÚLTIMOS ABONOS:*`);
+          abonos.slice(0, 5).forEach(ab => {
+            lineas.push(`▪ ${ab.fecha}: -S/ ${Math.abs(Number(ab.monto)).toFixed(2)}`);
+          });
+        }
+
+        lineas.push(`\n💰 *DEUDA TOTAL PENDIENTE: S/ ${deudaTotal}*`);
+        lineas.push(`\n¡Gracias por tu preferencia!`);
+
+        const mensajeCompleto = lineas.join("\n");
+        const urlWa = `https://wa.me/${numeroWa}?text=${encodeURIComponent(mensajeCompleto)}`;
+
+        mostrarToastImpresion(`✅ Abriendo WhatsApp para ${cli.nombre}...`, "success", 2500);
+        window.open(urlWa, "_blank");
+      } catch (err) {
+        mostrarToastImpresion("❌ Error al obtener historial del cliente.", "error", 3500);
+        alert("No se pudo obtener el detalle de deuda: " + err.message);
+      }
+    }
 
     let toastTimer = null;
     function mostrarToastImpresion(mensaje, tipo = "info", duracion = 3500) {
@@ -1817,17 +1990,23 @@
       tbody.innerHTML = "";
       const esEspectador = usuarioActual && usuarioActual.rol === "Espectador";
       clientes.forEach(c => {
-        const btnAbono = esEspectador ? "" : `<button class="btn btn-info btn-sm" onclick="abonarDeuda('${c.nombre.replace(/'/g, "\\'")}')">Abonar</button> `;
-        const btnDetalle = `<button class="btn btn-purple btn-sm" onclick="verDetalleCliente('${c.nombre.replace(/'/g, "\\'")}')">📋 Detalle</button>`;
+        const nomEsc = c.nombre.replace(/'/g, "\\'");
+        const prefijo = obtenerPrefijoCliente(c.nombre);
+        const btnAbono = esEspectador ? "" : `<button class="btn btn-info btn-sm" onclick="abonarDeuda('${nomEsc}')">Abonar</button>`;
+        const btnDetalle = `<button class="btn btn-purple btn-sm" onclick="verDetalleCliente('${nomEsc}')">📋 Detalle</button>`;
+        const btnWaTotal = `<button class="btn btn-wa btn-sm" onclick="enviarWhatsAppDeudaTotal('${nomEsc}')" title="Enviar deuda total por WhatsApp">📲 Deuda Total</button>`;
+        const btnWaDetalle = `<button class="btn btn-wa-dark btn-sm" onclick="enviarWhatsAppDetalleDeuda('${nomEsc}')" title="Enviar compras por fecha, valor y total por WhatsApp">🧾 Detalle Deuda</button>`;
+        const btnPrefijo = `<button type="button" class="btn-prefix" onclick="cambiarPrefijoCliente('${nomEsc}')" title="Cambiar código de país para WhatsApp">🌐 ${prefijo}</button>`;
+
         tbody.innerHTML += `
           <tr>
             <td><b>${c.nombre}</b><br><small style="color:#666;">${c.dniRuc || 'Sin DNI'}</small></td>
-            <td>${c.telefono || '-'}</td>
+            <td>${btnPrefijo} <span>${c.telefono || '-'}</span></td>
             <td>${c.cumpleanos || '-'}</td>
             <td><b>S/ ${Number(c.comprasMesActual || 0).toFixed(2)}</b></td>
             <td>S/ ${Number(c.limiteCredito || 0).toFixed(2)}</td>
             <td style="color:${c.deudaActual > 0 ? '#dc3545' : '#28a745'}; font-weight:bold;">S/ ${Number(c.deudaActual || 0).toFixed(2)}</td>
-            <td>${btnAbono}${btnDetalle}</td>
+            <td><div class="acciones-cli">${btnAbono}${btnDetalle}${btnWaTotal}${btnWaDetalle}</div></td>
           </tr>`;
       });
     }
@@ -1835,8 +2014,11 @@
     async function verDetalleCliente(nombreCliente) {
       const cli = clientes.find(c => c.nombre === nombreCliente);
       document.getElementById("titulo-detalle-cliente").innerText = `📋 Historial de ${nombreCliente}`;
+      document.getElementById("btn-modal-wa-total").onclick = () => enviarWhatsAppDeudaTotal(nombreCliente);
+      document.getElementById("btn-modal-wa-detalle").onclick = () => enviarWhatsAppDetalleDeuda(nombreCliente);
+
       document.getElementById("resumen-detalle-cliente").innerHTML = cli
-        ? `<b>DNI/RUC:</b> ${cli.dniRuc || '-'} | <b>Compras del Mes:</b> S/ ${Number(cli.comprasMesActual || 0).toFixed(2)} | <b>Deuda Actual:</b> S/ ${Number(cli.deudaActual || 0).toFixed(2)}`
+        ? `<b>DNI/RUC:</b> ${cli.dniRuc || '-'} | <b>WhatsApp:</b> ${obtenerPrefijoCliente(nombreCliente)} ${cli.telefono || '-'} | <b>Compras del Mes:</b> S/ ${Number(cli.comprasMesActual || 0).toFixed(2)} | <b>Deuda Actual:</b> S/ ${Number(cli.deudaActual || 0).toFixed(2)}`
         : "";
       document.getElementById("tbody-detalle-compras").innerHTML = `<tr><td colspan="6" style="text-align:center;">Cargando historial desde Google Sheets...</td></tr>`;
       document.getElementById("tbody-detalle-creditos").innerHTML = "";
@@ -2067,18 +2249,23 @@
       const nombre = document.getElementById("cli-nom").value.trim();
       if (!nombre) return alert("Ingrese el nombre completo del cliente.");
 
+      const prefijoPais = normalizarPrefijoPais(document.getElementById("cli-prefijo").value);
+
       const payload = {
         nombre: nombre,
         dniRuc: document.getElementById("cli-dni").value.trim(),
         telefono: document.getElementById("cli-tel").value.trim(),
+        prefijoPais: prefijoPais,
         cumpleanos: document.getElementById("cli-cumple").value,
         limiteCredito: document.getElementById("cli-lim").value
       };
       const res = await enviarServidor("registrarCliente", payload);
       if (res && res.status === "SUCCESS") {
+        guardarPrefijoClienteLocal(nombre, prefijoPais);
         alert("¡Cliente guardado!");
         document.getElementById("cli-nom").value = "";
         document.getElementById("cli-dni").value = "";
+        document.getElementById("cli-prefijo").value = "+51";
         document.getElementById("cli-tel").value = "";
         document.getElementById("cli-cumple").value = "";
         document.getElementById("cli-lim").value = "";
