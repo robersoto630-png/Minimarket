@@ -55,7 +55,7 @@
 <body>
 
   <div id="toast-impresion" class="toast-impresion"></div>
-  <div class="version-badge">Versión: v3.22</div>
+  <div class="version-badge">Versión: v3.23</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -244,7 +244,7 @@
           <h4>Carga Masiva de Productos</h4>
           <button class="btn btn-excel" style="width:100%; margin-bottom:5px;" onclick="descargarPlantillaExcel()">1. Descargar Plantilla</button>
           <input type="file" id="file-excel" accept=".xlsx, .xls" style="margin-bottom:5px;">
-          <button class="btn btn-warning" style="width:100%; color:black;" onclick="procesarExcelMasivo()">2. Subir Archivo Masivo</button>
+          <button id="btn-subir-masivo" class="btn btn-warning" style="width:100%; color:black;" onclick="procesarExcelMasivo()">2. Subir Archivo Masivo</button>
         </div>
 
         <div class="flex-2">
@@ -413,7 +413,6 @@
       const valorProdActual = seleccionarEnNuevo || selProd.value || "Otros";
       const valorFiltroActual = selFiltro.value || "TODAS";
 
-      // Unificar sin duplicados ignorando tildes/mayúsculas
       const mapaUnico = new Map();
       [...CATEGORIAS_BASE, ...categoriasLista].forEach(cat => {
         const limpia = String(cat || "").trim();
@@ -582,12 +581,27 @@
     }
 
     async function enviarServidor(accion, payload) {
+      // Envío por POST (text/plain evita preflight CORS y soporta cargas masivas grandes)
+      if (accion === "registroMasivoProductos") {
+        try {
+          const res = await fetch(URL_SCRIPT, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ accion, payload })
+          });
+          return await res.json();
+        } catch (e) {
+          return { status: "ERROR", message: "Error de red al enviar carga masiva: " + e.message };
+        }
+      }
+
+      // Operaciones ligeras por GET
       const url = `${URL_SCRIPT}?action=guardar&data=${encodeURIComponent(JSON.stringify({ accion, payload }))}`;
       try {
         const res = await fetch(url);
         return await res.json();
       } catch (e) {
-        return { status: "SUCCESS" };
+        return { status: "ERROR", message: "Error de conexión con el servidor: " + e.message };
       }
     }
 
@@ -639,7 +653,6 @@
           return;
         }
       } catch (err) {
-        // Respaldo offline en caso de corte temporal de red
         if (u === "admin" && p === "1234") {
           usuarioValidado = "admin";
           rolValidado = "Administrador";
@@ -696,12 +709,16 @@
         claveSol: document.getElementById("sunat-pass").value.trim(),
         tokenApi: document.getElementById("sunat-token").value.trim()
       };
-      await enviarServidor("guardarSunatConfig", payload);
-      sunatConfig = payload;
-      localStorage.setItem("pos_negocio_config", JSON.stringify(sunatConfig));
-      aplicarBrandingNegocio();
-      alert("¡Configuración guardada correctamente!");
-      cerrarConfigSunat();
+      const res = await enviarServidor("guardarSunatConfig", payload);
+      if (res && res.status === "SUCCESS") {
+        sunatConfig = payload;
+        localStorage.setItem("pos_negocio_config", JSON.stringify(sunatConfig));
+        aplicarBrandingNegocio();
+        alert("¡Configuración guardada correctamente!");
+        cerrarConfigSunat();
+      } else {
+        alert("Error al guardar configuración: " + (res.message || "Error de conexión"));
+      }
     }
 
     function verTab(sec, btn) {
@@ -888,11 +905,13 @@
         if (confirm("¿Deseas imprimir el comprobante electrónico de esta venta ahora?")) {
           imprimirUltimoComprobante();
         }
+        carrito = [];
+        document.getElementById("monto-pagado").value = "";
+        renderCarrito();
+        await cargarDatosBD(false);
+      } else {
+        alert("Error al registrar venta: " + (res.message || "Error de conexión"));
       }
-      carrito = [];
-      document.getElementById("monto-pagado").value = "";
-      renderCarrito();
-      await cargarDatosBD(false);
     }
 
     function esDispositivoMovil() {
@@ -1392,9 +1411,13 @@
     async function abonarDeuda(nombre) {
       const monto = prompt(`Ingrese el monto a abonar para el cliente ${nombre}:`);
       if (monto && parseFloat(monto) > 0) {
-        await enviarServidor("abonarCredito", { nombre: nombre, monto: monto });
-        alert("¡Abono procesado!");
-        await cargarDatosBD(false);
+        const res = await enviarServidor("abonarCredito", { nombre: nombre, monto: monto });
+        if (res && res.status === "SUCCESS") {
+          alert("¡Abono procesado!");
+          await cargarDatosBD(false);
+        } else {
+          alert("Error al abonar: " + (res.message || "Error de conexión"));
+        }
       }
     }
 
@@ -1460,9 +1483,13 @@
         telefono: document.getElementById("cli-tel").value,
         limiteCredito: document.getElementById("cli-lim").value
       };
-      await enviarServidor("registrarCliente", payload);
-      alert("¡Cliente guardado!");
-      await cargarDatosBD(false);
+      const res = await enviarServidor("registrarCliente", payload);
+      if (res && res.status === "SUCCESS") {
+        alert("¡Cliente guardado!");
+        await cargarDatosBD(false);
+      } else {
+        alert("Error al guardar cliente: " + (res.message || "Error de conexión"));
+      }
     }
 
     async function guardarProducto() {
@@ -1484,9 +1511,13 @@
         fechaVencimiento: document.getElementById("p-venc").value,
         stockActual: document.getElementById("p-stock").value
       };
-      await enviarServidor("registrarProducto", payload);
-      alert("¡Producto o lote registrado con éxito!");
-      await cargarDatosBD(false);
+      const res = await enviarServidor("registrarProducto", payload);
+      if (res && res.status === "SUCCESS") {
+        alert("¡Producto o lote registrado con éxito!");
+        await cargarDatosBD(false);
+      } else {
+        alert("Error al registrar producto: " + (res.message || "Error de conexión"));
+      }
     }
 
     async function registrarMerma() {
@@ -1495,16 +1526,24 @@
       const cant = document.getElementById("cant-merma").value;
       if (!pId) return alert("Seleccione un lote de producto.");
 
-      await enviarServidor("registrarMerma", { id: pId, fechaVencimiento: pVenc, cantidad: cant });
-      alert("¡Merma registrada y stock descontado!");
-      await cargarDatosBD(false);
+      const res = await enviarServidor("registrarMerma", { id: pId, fechaVencimiento: pVenc, cantidad: cant });
+      if (res && res.status === "SUCCESS") {
+        alert("¡Merma registrada y stock descontado!");
+        await cargarDatosBD(false);
+      } else {
+        alert("Error al registrar merma: " + (res.message || "Error de conexión"));
+      }
     }
 
     async function ejecutarCorte(tipo) {
       const ef = parseFloat(document.getElementById("corte-efectivo").value) || 0;
-      await enviarServidor("ejecutarCorte", { cajero: usuarioActual.usuario, montoInicial: montoCajaInicial, efectivoDeclarado: ef, tipo: tipo });
-      alert(`¡${tipo === 'CORTE_X' ? 'Corte X de Turno' : 'Corte Z Final y Cierre Mensual Histórico'} registrado con éxito en la hoja de Excel!`);
-      await cargarDatosBD(false);
+      const res = await enviarServidor("ejecutarCorte", { cajero: usuarioActual.usuario, montoInicial: montoCajaInicial, efectivoDeclarado: ef, tipo: tipo });
+      if (res && res.status === "SUCCESS") {
+        alert(`¡${tipo === 'CORTE_X' ? 'Corte X de Turno' : 'Corte Z Final y Cierre Mensual Histórico'} registrado con éxito en la hoja de Excel!`);
+        await cargarDatosBD(false);
+      } else {
+        alert("Error al ejecutar corte: " + (res.message || "Error de conexión"));
+      }
     }
 
     function descargarPlantillaExcel() {
@@ -1534,18 +1573,47 @@
       const fileInput = document.getElementById("file-excel");
       if (!fileInput.files.length) return alert("No hay archivo seleccionado.");
 
+      const btnSubir = document.getElementById("btn-subir-masivo");
+      btnSubir.disabled = true;
+      btnSubir.innerText = "Subiendo registros...";
+
       const reader = new FileReader();
       reader.onload = async function(e) {
         try {
+          mostrarToastImpresion("⏳ Procesando y subiendo productos al servidor...", "info", 0);
           const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+          const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: "" });
 
-          await enviarServidor("registroMasivoProductos", rows);
-          alert(`¡Se importaron ${rows.length} registros masivamente!`);
-          await cargarDatosBD(false);
+          const rows = rawRows.map(r => {
+            let venc = r.fechaVencimiento;
+            if (venc instanceof Date && !isNaN(venc.getTime())) {
+              const y = venc.getFullYear();
+              const m = String(venc.getMonth() + 1).padStart(2, '0');
+              const d = String(venc.getDate()).padStart(2, '0');
+              venc = `${y}-${m}-${d}`;
+            } else {
+              venc = String(venc || "").trim();
+            }
+            return { ...r, fechaVencimiento: venc };
+          });
+
+          const res = await enviarServidor("registroMasivoProductos", rows);
+          if (res && res.status === "SUCCESS") {
+            mostrarToastImpresion("✅ Carga masiva completada con éxito", "success", 3500);
+            alert(`¡Carga exitosa!\nProductos nuevos agregados: ${res.insertadosProductos}\nLotes / Códigos registrados: ${res.insertadosLotes}`);
+            fileInput.value = "";
+            await cargarDatosBD(false);
+          } else {
+            mostrarToastImpresion("❌ Error al guardar en Google Sheets", "error", 4000);
+            alert("No se pudo guardar en Google Sheets: " + (res && res.message ? res.message : "Error desconocido"));
+          }
         } catch (err) {
+          mostrarToastImpresion("❌ Error al procesar el archivo Excel", "error", 4000);
           alert("Error: " + err.message);
+        } finally {
+          btnSubir.disabled = false;
+          btnSubir.innerText = "2. Subir Archivo Masivo";
         }
       };
       reader.readAsArrayBuffer(fileInput.files[0]);
