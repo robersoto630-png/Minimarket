@@ -55,7 +55,7 @@
 <body>
 
   <div id="toast-impresion" class="toast-impresion"></div>
-  <div class="version-badge">Versión: v3.23</div>
+  <div class="version-badge">Versión: v3.24</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -581,21 +581,6 @@
     }
 
     async function enviarServidor(accion, payload) {
-      // Envío por POST (text/plain evita preflight CORS y soporta cargas masivas grandes)
-      if (accion === "registroMasivoProductos") {
-        try {
-          const res = await fetch(URL_SCRIPT, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ accion, payload })
-          });
-          return await res.json();
-        } catch (e) {
-          return { status: "ERROR", message: "Error de red al enviar carga masiva: " + e.message };
-        }
-      }
-
-      // Operaciones ligeras por GET
       const url = `${URL_SCRIPT}?action=guardar&data=${encodeURIComponent(JSON.stringify({ accion, payload }))}`;
       try {
         const res = await fetch(url);
@@ -1580,37 +1565,76 @@
       const reader = new FileReader();
       reader.onload = async function(e) {
         try {
-          mostrarToastImpresion("⏳ Procesando y subiendo productos al servidor...", "info", 0);
           const data = new Uint8Array(e.target.result);
           const workbook = XLSX.read(data, { type: 'array', cellDates: true });
           const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: "" });
 
-          const rows = rawRows.map(r => {
-            let venc = r.fechaVencimiento;
-            if (venc instanceof Date && !isNaN(venc.getTime())) {
-              const y = venc.getFullYear();
-              const m = String(venc.getMonth() + 1).padStart(2, '0');
-              const d = String(venc.getDate()).padStart(2, '0');
-              venc = `${y}-${m}-${d}`;
-            } else {
-              venc = String(venc || "").trim();
-            }
-            return { ...r, fechaVencimiento: venc };
-          });
+          // 1. Limpiar y formatear filas
+          const rows = rawRows
+            .filter(r => String(r.id || "").trim() !== "")
+            .map(r => {
+              let venc = r.fechaVencimiento;
+              if (venc instanceof Date && !isNaN(venc.getTime())) {
+                const y = venc.getFullYear();
+                const m = String(venc.getMonth() + 1).padStart(2, '0');
+                const d = String(venc.getDate()).padStart(2, '0');
+                venc = `${y}-${m}-${d}`;
+              } else {
+                venc = String(venc || "").trim();
+              }
+              return {
+                id: String(r.id || "").trim(),
+                codigoBarras: String(r.codigoBarras || r.id || "").trim(),
+                descripcion: String(r.descripcion || "").trim(),
+                aGranel: String(r.aGranel || "NO").trim(),
+                unidadMedida: String(r.unidadMedida || "unidad").trim(),
+                unidadesEmpaque: Number(r.unidadesEmpaque) || 1,
+                costoUnidad: Number(r.costoUnidad) || 0,
+                costoMayor: Number(r.costoMayor) || 0,
+                precioVenta: Number(r.precioVenta) || 0,
+                precioMayor: Number(r.precioMayor) || 0,
+                stockMinimo: Number(r.stockMinimo) || 5,
+                stockActual: Number(r.stockActual) || 0,
+                categoria: String(r.categoria || "Otros").trim() || "Otros",
+                fechaVencimiento: venc
+              };
+            });
 
-          const res = await enviarServidor("registroMasivoProductos", rows);
-          if (res && res.status === "SUCCESS") {
-            mostrarToastImpresion("✅ Carga masiva completada con éxito", "success", 3500);
-            alert(`¡Carga exitosa!\nProductos nuevos agregados: ${res.insertadosProductos}\nLotes / Códigos registrados: ${res.insertadosLotes}`);
-            fileInput.value = "";
-            await cargarDatosBD(false);
-          } else {
-            mostrarToastImpresion("❌ Error al guardar en Google Sheets", "error", 4000);
-            alert("No se pudo guardar en Google Sheets: " + (res && res.message ? res.message : "Error desconocido"));
+          if (rows.length === 0) {
+            alert("El archivo no tiene filas válidas con ID.");
+            return;
           }
+
+          // 2. Dividir en lotes de 12 filas (URL segura < 3500 caracteres, sin bloqueo CORS)
+          const TAMANO_LOTE = 12;
+          const totalLotes = Math.ceil(rows.length / TAMANO_LOTE);
+          let totalProdNuevos = 0;
+          let totalLotesNuevos = 0;
+
+          for (let i = 0; i < totalLotes; i++) {
+            const lote = rows.slice(i * TAMANO_LOTE, (i + 1) * TAMANO_LOTE);
+            mostrarToastImpresion(`⏳ Subiendo lote ${i + 1} de ${totalLotes} (${Math.min((i + 1) * TAMANO_LOTE, rows.length)}/${rows.length} productos)...`, "info", 0);
+
+            const url = `${URL_SCRIPT}?action=guardar&data=${encodeURIComponent(JSON.stringify({ accion: "registroMasivoProductos", payload: lote }))}`;
+            const resFetch = await fetch(url);
+            const res = await resFetch.json();
+
+            if (!res || res.status !== "SUCCESS") {
+              throw new Error(`Fallo en el lote ${i + 1}: ${res && res.message ? res.message : "Error desconocido"}`);
+            }
+
+            totalProdNuevos += Number(res.insertadosProductos || 0);
+            totalLotesNuevos += Number(res.insertadosLotes || 0);
+          }
+
+          mostrarToastImpresion("✅ Carga masiva completada al 100%", "success", 4000);
+          alert(`¡Carga exitosa!\nTotal procesados: ${rows.length}\nProductos nuevos creados: ${totalProdNuevos}\nLotes / Códigos agregados: ${totalLotesNuevos}`);
+          fileInput.value = "";
+          await cargarDatosBD(false);
+
         } catch (err) {
-          mostrarToastImpresion("❌ Error al procesar el archivo Excel", "error", 4000);
-          alert("Error: " + err.message);
+          mostrarToastImpresion("❌ Error en la carga masiva", "error", 4500);
+          alert("Error durante la carga masiva: " + err.message);
         } finally {
           btnSubir.disabled = false;
           btnSubir.innerText = "2. Subir Archivo Masivo";
