@@ -15,6 +15,25 @@
       font-weight: bold; font-size: 14px; z-index: 10000; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
       display: none; text-align: center; max-width: 90%;
     }
+    .bday-dock {
+      position: fixed; right: 14px; bottom: 34px; width: 295px; max-width: 88vw;
+      display: flex; flex-direction: column; gap: 8px; z-index: 9500; pointer-events: none;
+    }
+    .bday-toast {
+      pointer-events: auto; background: #fff8e1; border-left: 5px solid #ff9800;
+      border-top: 1px solid #ffe082; border-right: 1px solid #ffe082; border-bottom: 1px solid #ffe082;
+      border-radius: 6px; padding: 10px 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      font-size: 13px; position: relative;
+    }
+    .bday-toast-close {
+      position: absolute; top: 6px; right: 8px; background: #ff9800; color: #fff;
+      border: none; border-radius: 50%; width: 20px; height: 20px; font-weight: bold;
+      cursor: pointer; line-height: 18px; text-align: center; padding: 0;
+    }
+    .bday-box-clientes {
+      background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%);
+      border: 1px solid #ffc107; border-radius: 6px; padding: 12px; margin-bottom: 14px;
+    }
     .login-container { max-width: 380px; margin: 80px auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
     .header { display: flex; justify-content: space-between; align-items: center; background: #0056b3; color: white; padding: 10px 20px; flex-wrap: wrap; gap: 8px; }
     .nav-tabs { display: flex; gap: 4px; background: #e9ecef; padding: 8px; flex-wrap: wrap; }
@@ -24,12 +43,14 @@
     .layout-grid { display: flex; gap: 15px; flex-wrap: wrap; }
     .flex-1 { flex: 1; min-width: 300px; }
     .flex-2 { flex: 2; min-width: 320px; }
-    input, select { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+    input, select, textarea { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; }
     .btn { padding: 9px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; background: #28a745; margin-top: 5px; }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-sm { padding: 4px 8px; font-size: 12px; margin-top: 0; }
     .btn-danger { background: #dc3545; }
     .btn-info { background: #17a2b8; }
     .btn-warning { background: #ffc107; color: black; }
+    .btn-purple { background: #6f42c1; color: white; }
     .btn-excel { background: #1D6F42; color: white; }
     .btn-camara { background: #6f42c1; color: white; margin-top: 5px; width: 100%; }
     .btn-refresh { background: #17a2b8; color: white; padding: 4px 10px; font-size: 12px; margin-left: 6px; border-radius: 4px; border: none; cursor: pointer; }
@@ -39,12 +60,18 @@
     .search-item { padding: 8px; cursor: pointer; border-bottom: 1px solid #eee; }
     .search-item:hover { background: #007bff; color: white; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { border: 1px solid #dee2e6; padding: 8px; text-align: left; font-size: 13px; }
+    th, td { border: 1px solid #dee2e6; padding: 7px; text-align: left; font-size: 13px; }
     th { background: #f8f9fa; }
-    .quick-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
-    .btn-quick { padding: 12px 5px; background: #e3f2fd; border: 1px solid #90caf9; border-radius: 4px; font-weight: bold; cursor: pointer; text-align: center; }
+    .quick-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; margin-top: 10px; }
+    .btn-quick { padding: 10px 6px; background: #e3f2fd; border: 1px solid #90caf9; border-radius: 4px; font-weight: bold; cursor: pointer; text-align: center; font-size: 12px; }
+    .btn-cobro-fijo { padding: 10px 6px; background: #f3e5f5; border: 1px solid #ce93d8; border-radius: 4px; font-weight: bold; cursor: pointer; text-align: center; font-size: 12px; position: relative; }
+    .del-cf { position: absolute; top: 2px; right: 4px; color: #b71c1c; font-weight: bold; font-size: 11px; cursor: pointer; }
+    .qty-ctrl { display: flex; align-items: center; gap: 3px; }
+    .qty-btn { background: #007bff; color: white; border: none; border-radius: 3px; width: 24px; height: 26px; font-weight: bold; cursor: pointer; padding: 0; }
+    .qty-input { width: 52px !important; padding: 3px 4px !important; margin: 0 !important; text-align: center; font-weight: bold; font-size: 13px; }
     .modal { display: none; position: fixed; z-index: 999; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); overflow-y: auto; }
-    .modal-content { background: white; margin: 5% auto; padding: 20px; width: 90%; max-width: 450px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+    .modal-content { background: white; margin: 4% auto; padding: 20px; width: 92%; max-width: 520px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+    .modal-lg { max-width: 780px; }
     .pago-box { background: #ffffff; border: 1px solid #ced4da; padding: 10px; border-radius: 5px; margin-top: 8px; }
     .vuelto-display { font-size: 16px; font-weight: bold; color: #155724; background: #d4edda; padding: 8px; border-radius: 4px; margin-top: 6px; text-align: center; }
     .vuelto-falta { color: #721c24; background: #f8d7da; }
@@ -55,7 +82,8 @@
 <body>
 
   <div id="toast-impresion" class="toast-impresion"></div>
-  <div class="version-badge">Versión: v3.24</div>
+  <div id="bday-dock" class="bday-dock"></div>
+  <div class="version-badge">Versión: v4.0</div>
 
   <!-- LOGIN -->
   <div id="login-view" class="login-container">
@@ -87,6 +115,7 @@
       <button onclick="verTab('clientes', this)" id="tab-clientes">F2 Clientes</button>
       <button onclick="verTab('productos', this)" id="tab-prod">F3 Productos</button>
       <button onclick="verTab('inventario', this)" id="tab-inv">F4 Inventario</button>
+      <button onclick="verTab('gastos', this)" id="tab-gastos">F5 Gastos</button>
       <button onclick="verTab('corte', this)" id="tab-corte">Cortes / Caja</button>
     </div>
 
@@ -103,9 +132,15 @@
 
           <div style="background:#e9ecef; padding:8px; border-radius:4px; margin-top:10px;">
             <label style="font-size:13px; cursor:pointer; font-weight:bold;">
-              <input type="checkbox" id="chk-precio-mayor" onchange="renderCarrito()" style="width:auto;"> Aplicar Precio por Mayor
+              <input type="checkbox" id="chk-precio-mayor" onchange="recalcularPreciosCarrito(); renderCarrito();" style="width:auto;"> Aplicar Precio por Mayor
             </label>
           </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px;">
+            <h4 style="margin:0;">Cobros Fijos / Servicios (Sin Inventario)</h4>
+            <button type="button" class="btn btn-purple btn-sm" onclick="agregarCobroFijo()">+ Cobro Fijo</button>
+          </div>
+          <div id="cobros-fijos-list" class="quick-buttons"></div>
 
           <h4>Productos Más Vendidos (Top Sellers)</h4>
           <div id="top-products" class="quick-buttons"></div>
@@ -113,8 +148,15 @@
 
         <div class="flex-1" style="background:#f8f9fa; padding:12px; border-radius:6px; border:1px solid #ddd;">
           <h4>Carrito de Compras</h4>
+
+          <div style="background:#e3f2fd; padding:8px; border-radius:5px; border:1px solid #90caf9; margin-bottom:8px;">
+            <label style="font-weight:bold; font-size:12px; color:#0d47a1;">👤 Cliente de la Venta:</label>
+            <select id="sel-cliente-venta" onchange="alCambiarClienteVenta()" style="margin:3px 0 0 0; font-weight:bold;"></select>
+            <div id="lbl-cliente-info-venta" style="font-size:11px; color:#1565c0; margin-top:3px;"></div>
+          </div>
+
           <table id="tbl-cart">
-            <thead><tr><th>Producto</th><th>Cant</th><th>Total</th><th>X</th></tr></thead>
+            <thead><tr><th>Producto</th><th>Cantidad</th><th>Total</th><th>X</th></tr></thead>
             <tbody></tbody>
           </table>
           <h2 id="lbl-total" style="color:#0056b3; margin-bottom:8px;">Total: S/ 0.00</h2>
@@ -128,12 +170,6 @@
             <option value="Crédito">Crédito / Fiado</option>
           </select>
 
-          <div id="box-credito" style="display:none; margin-top:5px;">
-            <label>Cliente a Crédito:</label>
-            <select id="sel-cliente-credito"></select>
-          </div>
-
-          <!-- PAGO Y VUELTO -->
           <div id="box-pago-vuelto" class="pago-box">
             <label style="font-weight:bold; font-size:13px;">Monto con el que paga (S/):</label>
             <div style="display:flex; gap:6px; align-items:center;">
@@ -151,19 +187,40 @@
 
     <!-- F2 CLIENTES -->
     <div id="sec-clientes" class="panel" style="display:none;">
+      <div id="box-cumpleanos-clientes" class="bday-box-clientes" style="display:none;">
+        <h4 style="margin:0 0 8px 0; color:#e65100;">🎂 Cumpleaños de Clientes (Hoy y Próximos 7 días)</h4>
+        <div id="lista-cumpleanos-clientes"></div>
+      </div>
+
       <div class="layout-grid">
         <div class="flex-1" id="box-add-client">
           <h4>Registrar Nuevo Cliente</h4>
+          <label>Nombre completo:</label>
           <input type="text" id="cli-nom" placeholder="Nombre completo">
+          <label>DNI / RUC:</label>
           <input type="text" id="cli-dni" placeholder="DNI / RUC">
+          <label>Teléfono:</label>
           <input type="text" id="cli-tel" placeholder="Teléfono">
+          <label>Fecha de Cumpleaños:</label>
+          <input type="date" id="cli-cumple">
+          <label>Límite de Crédito S/:</label>
           <input type="number" id="cli-lim" placeholder="Límite de Crédito S/">
           <button class="btn" onclick="guardarCliente()">Guardar Cliente</button>
         </div>
         <div class="flex-2">
-          <h4>Clientes y Saldo Deudor</h4>
+          <h4>Clientes, Compras del Mes y Saldo Deudor</h4>
           <table id="tbl-clientes">
-            <thead><tr><th>Cliente</th><th>Teléfono</th><th>Límite</th><th>Deuda</th><th>Acción</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Cliente / DNI</th>
+                <th>Teléfono</th>
+                <th>Cumpleaños</th>
+                <th>Compras Mes</th>
+                <th>Límite</th>
+                <th>Deuda</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
             <tbody></tbody>
           </table>
         </div>
@@ -283,6 +340,84 @@
       </div>
     </div>
 
+    <!-- F5 CONTROL DE GASTOS -->
+    <div id="sec-gastos" class="panel" style="display:none;">
+      <div class="layout-grid">
+        <div class="flex-1" id="box-add-gasto">
+          <h4>Registrar Gasto Operativo</h4>
+
+          <div style="background:#e9ecef; padding:8px; border-radius:4px; margin-bottom:6px;">
+            <label style="font-size:13px; cursor:pointer; font-weight:bold;">
+              <input type="checkbox" id="chk-gasto-ahora" checked onchange="toggleFechaHoraGasto(this.checked)" style="width:auto;"> Usar fecha y hora actual
+            </label>
+          </div>
+
+          <div style="display:flex; gap:8px;">
+            <div style="flex:1;">
+              <label>Fecha:</label>
+              <input type="date" id="gasto-fecha" readonly style="background:#e9ecef;">
+            </div>
+            <div style="flex:1;">
+              <label>Hora:</label>
+              <input type="time" id="gasto-hora" readonly style="background:#e9ecef;">
+            </div>
+          </div>
+
+          <label>Categoría del Gasto:</label>
+          <select id="gasto-cat">
+            <option value="Mercadería / Proveedores">Mercadería / Proveedores</option>
+            <option value="Servicios (Luz, Agua, Internet)">Servicios (Luz, Agua, Internet)</option>
+            <option value="Alquiler Local">Alquiler Local</option>
+            <option value="Personal / Sueldos">Personal / Sueldos</option>
+            <option value="Limpieza y Mantenimiento">Limpieza y Mantenimiento</option>
+            <option value="Movilidad / Flete">Movilidad / Flete</option>
+            <option value="Impuestos / SUNAT">Impuestos / SUNAT</option>
+            <option value="Otros">Otros</option>
+          </select>
+
+          <label>Descripción:</label>
+          <input type="text" id="gasto-desc" placeholder="Ej. Compra de bolsas, pago luz...">
+
+          <label>Importe S/:</label>
+          <input type="number" id="gasto-importe" step="0.01" min="0" placeholder="0.00">
+
+          <label>Método de Pago:</label>
+          <select id="gasto-metodo">
+            <option value="Efectivo">Efectivo (Descuenta de Caja Física)</option>
+            <option value="Yape">Yape</option>
+            <option value="Plin">Plin</option>
+            <option value="Transferencia / Tarjeta">Transferencia / Tarjeta</option>
+          </select>
+
+          <label>Número de Comprobante (Boleta/Factura/Recibo):</label>
+          <input type="text" id="gasto-comprobante" placeholder="Ej. B001-00452">
+
+          <label>Observaciones:</label>
+          <textarea id="gasto-obs" rows="2" placeholder="Notas adicionales opcionales..."></textarea>
+
+          <button class="btn btn-danger" style="width:100%;" onclick="guardarGasto()">Guardar Gasto</button>
+        </div>
+
+        <div class="flex-2">
+          <h4>Historial de Gastos Registrados</h4>
+          <table id="tbl-gastos">
+            <thead>
+              <tr>
+                <th>Fecha/Hora</th>
+                <th>Categoría</th>
+                <th>Descripción</th>
+                <th>Importe</th>
+                <th>Método</th>
+                <th>Comprobante</th>
+                <th>Obs.</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- CORTE Z / X -->
     <div id="sec-corte" class="panel" style="display:none;">
       <div class="layout-grid">
@@ -292,6 +427,9 @@
           <input type="number" id="corte-inicial" readonly style="background:#e9ecef;">
           <label>Efectivo Físico Declarado en Caja S/:</label>
           <input type="number" id="corte-efectivo" placeholder="Ej. 450.00">
+          <p style="font-size:12px; color:#555; margin:6px 0;">
+            * El cuadre de efectivo descuenta automáticamente los gastos pagados en <b>Efectivo</b>.
+          </p>
 
           <div style="display:flex; gap:10px; margin-top:10px;">
             <button class="btn btn-info" style="flex:1;" onclick="ejecutarCorte('CORTE_X')">Ejecutar Corte X (Turno)</button>
@@ -301,10 +439,37 @@
         <div class="flex-2">
           <h4>Historial de Cortes (X y Z)</h4>
           <table id="tbl-cortes">
-            <thead><tr><th>ID</th><th>Tipo</th><th>Fecha</th><th>Cajero</th><th>Efectivo</th><th>Yape</th><th>Plin</th><th>Dif.</th></tr></thead>
+            <thead><tr><th>ID</th><th>Tipo</th><th>Fecha</th><th>Cajero</th><th>Efectivo</th><th>Gastos Ef.</th><th>Yape</th><th>Plin</th><th>Dif.</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETALLE DE COMPRAS Y DEUDA POR CLIENTE -->
+  <div id="modal-detalle-cliente" class="modal">
+    <div class="modal-content modal-lg">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 id="titulo-detalle-cliente" style="margin:0;">Detalle de Cliente</h3>
+        <button class="btn btn-danger btn-sm" onclick="cerrarDetalleCliente()">Cerrar X</button>
+      </div>
+      <div id="resumen-detalle-cliente" style="background:#f8f9fa; padding:10px; border-radius:5px; margin:10px 0; font-size:13px;"></div>
+      <div style="display:flex; gap:8px; margin-bottom:8px;">
+        <button class="btn btn-info btn-sm" onclick="mostrarSubTabDetalle('compras')">🛒 Historial de Compras por Fecha</button>
+        <button class="btn btn-warning btn-sm" onclick="mostrarSubTabDetalle('creditos')">💳 Movimientos de Crédito / Abonos</button>
+      </div>
+      <div id="subtab-detalle-compras" style="max-height:340px; overflow-y:auto;">
+        <table>
+          <thead><tr><th>Fecha</th><th>Producto</th><th>Cant.</th><th>P. Unit</th><th>Total</th><th>Método</th></tr></thead>
+          <tbody id="tbody-detalle-compras"></tbody>
+        </table>
+      </div>
+      <div id="subtab-detalle-creditos" style="display:none; max-height:340px; overflow-y:auto;">
+        <table>
+          <thead><tr><th>Fecha</th><th>Detalle</th><th>Monto</th></tr></thead>
+          <tbody id="tbody-detalle-creditos"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -315,6 +480,8 @@
       <h3>⚙️ Configuración del Negocio y SUNAT</h3>
       <label>Nombre del Negocio (Web y Comprobantes):</label>
       <input type="text" id="sunat-nombre" placeholder="Ej. Minimarket POS Pro">
+      <label>Nombre por defecto para Cliente de Paso:</label>
+      <input type="text" id="sunat-cliente-paso" placeholder="Ej. Cliente de Paso o Público General">
       <label>RUC de la Empresa:</label>
       <input type="text" id="sunat-ruc" placeholder="Ej. 20123456789">
       <label>Dirección del Local (Impresión):</label>
@@ -348,14 +515,19 @@
     let productos = [];
     let codigosBarra = [];
     let clientes = [];
+    let cobrosFijos = [];
+    let gastosLista = [];
     let cortesZ = [];
     let carrito = [];
     let usuarioActual = null;
     let montoCajaInicial = 100.00;
     let html5QrCode = null;
     let ultimaVentaRegistrada = null;
+    let cumpleanosDescartados = new Set();
+
     let sunatConfig = {
       nombreNegocio: "Minimarket POS Pro",
+      clientePaso: "Cliente de Paso",
       ruc: "20123456789",
       direccion: "Av. Principal 123 - Lima",
       usuarioSol: "",
@@ -478,6 +650,8 @@
           productos = data.productos || [];
           codigosBarra = data.codigosBarra || [];
           clientes = data.clientes || [];
+          cobrosFijos = data.cobrosFijos || [];
+          gastosLista = data.gastos || [];
           cortesZ = data.cortes || [];
           if (Array.isArray(data.categorias) && data.categorias.length > 0) {
             categoriasLista = data.categorias;
@@ -488,6 +662,7 @@
               ...sunatConfig,
               ...data.sunatConfig,
               nombreNegocio: data.sunatConfig.nombreNegocio || sunatConfig.nombreNegocio,
+              clientePaso: data.sunatConfig.clientePaso || sunatConfig.clientePaso || "Cliente de Paso",
               direccion: data.sunatConfig.direccion || sunatConfig.direccion
             };
             localStorage.setItem("pos_negocio_config", JSON.stringify(sunatConfig));
@@ -495,6 +670,7 @@
           }
           generarIdAutomatico();
           renderizarTodo();
+          verificarCumpleanosClientes();
           if (mostrarAviso) alert("¡Datos actualizados correctamente desde el servidor!");
         }
       } catch (e) {
@@ -573,10 +749,12 @@
     }
 
     function renderizarTodo() {
+      renderCobrosFijos();
       renderTopSellers();
       renderClientes();
       renderProductos();
       renderSelects();
+      renderGastos();
       renderCortes();
     }
 
@@ -597,10 +775,14 @@
       document.getElementById("btn-config-sunat").style.display = esAdmin ? "block" : "none";
       document.getElementById("tab-prod").style.display = esEspectador ? "none" : "inline-block";
       document.getElementById("tab-inv").style.display = esEspectador ? "none" : "inline-block";
+      document.getElementById("tab-gastos").style.display = esEspectador ? "none" : "inline-block";
       document.getElementById("btn-cobrar").disabled = esEspectador;
 
       const boxClient = document.getElementById("box-add-client");
       if (boxClient) boxClient.style.display = esEspectador ? "none" : "block";
+
+      const boxGasto = document.getElementById("box-add-gasto");
+      if (boxGasto) boxGasto.style.display = esEspectador ? "none" : "block";
 
       const boxCorte = document.getElementById("box-corte-admin");
       if (boxCorte) boxCorte.style.display = esEspectador ? "none" : "block";
@@ -666,6 +848,7 @@
       document.getElementById("user-display").innerText = `${usuarioValidado} (${rolValidado}) | Caja: S/ ${montoCajaInicial.toFixed(2)}`;
       document.getElementById("corte-inicial").value = montoCajaInicial.toFixed(2);
       aplicarBrandingNegocio();
+      actualizarFechaHoraActualGasto();
 
       cargarDatosBD();
     }
@@ -673,6 +856,7 @@
     function abrirConfigSunat() {
       if (usuarioActual.rol !== "Administrador") return alert("Acceso restringido solo al Administrador.");
       document.getElementById("sunat-nombre").value = sunatConfig.nombreNegocio || "Minimarket POS Pro";
+      document.getElementById("sunat-cliente-paso").value = sunatConfig.clientePaso || "Cliente de Paso";
       document.getElementById("sunat-ruc").value = sunatConfig.ruc || "";
       document.getElementById("sunat-direccion").value = sunatConfig.direccion || "";
       document.getElementById("sunat-user").value = sunatConfig.usuarioSol || "";
@@ -688,6 +872,7 @@
     async function guardarConfigSunat() {
       const payload = {
         nombreNegocio: document.getElementById("sunat-nombre").value.trim() || "Minimarket POS Pro",
+        clientePaso: document.getElementById("sunat-cliente-paso").value.trim() || "Cliente de Paso",
         ruc: document.getElementById("sunat-ruc").value.trim(),
         direccion: document.getElementById("sunat-direccion").value.trim(),
         usuarioSol: document.getElementById("sunat-user").value.trim(),
@@ -699,6 +884,7 @@
         sunatConfig = payload;
         localStorage.setItem("pos_negocio_config", JSON.stringify(sunatConfig));
         aplicarBrandingNegocio();
+        renderSelects();
         alert("¡Configuración guardada correctamente!");
         cerrarConfigSunat();
       } else {
@@ -707,11 +893,76 @@
     }
 
     function verTab(sec, btn) {
-      ['ventas','clientes','productos','inventario','corte'].forEach(s => {
+      ['ventas','clientes','productos','inventario','gastos','corte'].forEach(s => {
         document.getElementById('sec-' + s).style.display = (s === sec) ? 'block' : 'none';
       });
       document.querySelectorAll('.nav-tabs button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
+      if (sec === 'gastos' && document.getElementById("chk-gasto-ahora").checked) {
+        actualizarFechaHoraActualGasto();
+      }
+    }
+
+    function renderCobrosFijos() {
+      const cont = document.getElementById("cobros-fijos-list");
+      cont.innerHTML = "";
+      if (cobrosFijos.length === 0) {
+        cont.innerHTML = `<small style="color:#666;">Sin cobros fijos aún. Usa "+ Cobro Fijo".</small>`;
+        return;
+      }
+      const esEspectador = usuarioActual && usuarioActual.rol === "Espectador";
+      cobrosFijos.forEach(cf => {
+        const btnDel = esEspectador ? "" : `<span class="del-cf" onclick="event.stopPropagation(); eliminarCobroFijo('${cf.id}')" title="Quitar">✕</span>`;
+        cont.innerHTML += `<div class="btn-cobro-fijo" onclick="agregarCobroFijoAlCarrito('${cf.id}')">${btnDel}${cf.nombre}<br><b>S/ ${Number(cf.valor).toFixed(2)}</b></div>`;
+      });
+    }
+
+    async function agregarCobroFijo() {
+      if (usuarioActual && usuarioActual.rol === "Espectador") return;
+      const nombre = prompt("Nombre del cobro fijo (Ej. Impresión B/N, Impresión Color, Copia):");
+      if (!nombre || !nombre.trim()) return;
+      const valorStr = prompt(`Precio unitario S/ para "${nombre.trim()}":`, "0.50");
+      const valor = parseFloat(valorStr);
+      if (isNaN(valor) || valor <= 0) return alert("Ingrese un monto válido mayor a 0.");
+
+      mostrarToastImpresion("Guardando cobro fijo...", "info", 0);
+      const res = await enviarServidor("registrarCobroFijo", { nombre: nombre.trim(), valor: valor });
+      if (res && res.status === "SUCCESS") {
+        mostrarToastImpresion("✅ Cobro fijo agregado para todos los usuarios.", "success", 3000);
+        await cargarDatosBD(false);
+      } else {
+        mostrarToastImpresion("❌ Error al guardar cobro fijo.", "error", 3500);
+        alert("Error: " + (res && res.message ? res.message : "No se pudo guardar."));
+      }
+    }
+
+    async function eliminarCobroFijo(idCobro) {
+      if (!confirm("¿Desea quitar este botón de cobro fijo?")) return;
+      const res = await enviarServidor("eliminarCobroFijo", { id: idCobro });
+      if (res && res.status === "SUCCESS") {
+        await cargarDatosBD(false);
+      }
+    }
+
+    function agregarCobroFijoAlCarrito(idCobro) {
+      const cf = cobrosFijos.find(c => c.id === idCobro);
+      if (!cf) return;
+      const existente = carrito.find(i => i.id === cf.id && i.esCobroFijo);
+      if (existente) {
+        existente.cantidad += 1;
+        existente.total = existente.cantidad * existente.precioUnitario;
+      } else {
+        carrito.push({
+          id: cf.id,
+          descripcion: cf.nombre,
+          cantidad: 1,
+          precioUnitario: Number(cf.valor),
+          total: Number(cf.valor),
+          fechaVencimiento: "",
+          esCobroFijo: true
+        });
+      }
+      renderCarrito();
     }
 
     function renderTopSellers() {
@@ -773,19 +1024,73 @@
       let usarMayor = document.getElementById("chk-precio-mayor").checked;
       let precioFinal = usarMayor ? (prod.precioMayor || cb.precioVenta) : cb.precioVenta;
 
-      const item = carrito.find(i => i.id === idProd && i.fechaVencimiento === fechaVenc && i.precioUnitario === precioFinal);
+      const item = carrito.find(i => !i.esCobroFijo && i.id === idProd && i.fechaVencimiento === fechaVenc && i.precioUnitario === precioFinal);
       if (item) {
+        if (item.cantidad + 1 > cb.stockActual) {
+          return alert(`Stock insuficiente. Disponible en este lote: ${cb.stockActual}`);
+        }
         item.cantidad += 1;
         item.total = item.cantidad * item.precioUnitario;
       } else {
+        if (cb.stockActual < 1) return alert("Sin stock en este lote.");
         carrito.push({
           id: idProd,
           descripcion: prod.descripcion,
           cantidad: 1,
           precioUnitario: precioFinal,
           total: precioFinal,
-          fechaVencimiento: fechaVenc
+          fechaVencimiento: fechaVenc,
+          stockMax: cb.stockActual,
+          esCobroFijo: false
         });
+      }
+      renderCarrito();
+    }
+
+    function recalcularPreciosCarrito() {
+      const usarMayor = document.getElementById("chk-precio-mayor").checked;
+      carrito.forEach(item => {
+        if (!item.esCobroFijo) {
+          const prod = productos.find(p => p.id === item.id);
+          if (prod) {
+            item.precioUnitario = usarMayor ? (prod.precioMayor || prod.precioVenta) : prod.precioVenta;
+            item.total = item.cantidad * item.precioUnitario;
+          }
+        }
+      });
+    }
+
+    function cambiarCantidadCarrito(idx, delta) {
+      const item = carrito[idx];
+      if (!item) return;
+      const nuevaCant = Number((item.cantidad + delta).toFixed(3));
+      if (nuevaCant <= 0) {
+        carrito.splice(idx, 1);
+      } else {
+        if (!item.esCobroFijo && item.stockMax !== undefined && nuevaCant > item.stockMax) {
+          alert(`Stock máximo disponible: ${item.stockMax}`);
+          return;
+        }
+        item.cantidad = nuevaCant;
+        item.total = item.cantidad * item.precioUnitario;
+      }
+      renderCarrito();
+    }
+
+    function actualizarCantidadManual(idx, valorStr) {
+      const item = carrito[idx];
+      if (!item) return;
+      const nuevaCant = parseFloat(valorStr);
+      if (isNaN(nuevaCant) || nuevaCant <= 0) {
+        carrito.splice(idx, 1);
+      } else {
+        if (!item.esCobroFijo && item.stockMax !== undefined && nuevaCant > item.stockMax) {
+          alert(`Stock máximo disponible: ${item.stockMax}`);
+          item.cantidad = item.stockMax;
+        } else {
+          item.cantidad = nuevaCant;
+        }
+        item.total = item.cantidad * item.precioUnitario;
       }
       renderCarrito();
     }
@@ -828,16 +1133,42 @@
       let total = 0;
       carrito.forEach((item, idx) => {
         total += item.total;
-        let vencSub = item.fechaVencimiento ? `<br><small style="color:#333;">Venc: ${item.fechaVencimiento}</small>` : "";
-        tbody.innerHTML += `<tr><td>${item.descripcion}${vencSub}</td><td>${item.cantidad}</td><td>S/ ${item.total.toFixed(2)}</td><td><button onclick="carrito.splice(${idx},1); renderCarrito();">X</button></td></tr>`;
+        let vencSub = item.fechaVencimiento ? `<br><small style="color:#555;">Venc: ${item.fechaVencimiento}</small>` : "";
+        tbody.innerHTML += `
+          <tr>
+            <td>${item.descripcion}${vencSub}</td>
+            <td>
+              <div class="qty-ctrl">
+                <button type="button" class="qty-btn" onclick="cambiarCantidadCarrito(${idx}, -1)">-</button>
+                <input type="number" class="qty-input" step="any" min="0.01" value="${item.cantidad}" onchange="actualizarCantidadManual(${idx}, this.value)">
+                <button type="button" class="qty-btn" onclick="cambiarCantidadCarrito(${idx}, 1)">+</button>
+              </div>
+            </td>
+            <td>S/ ${item.total.toFixed(2)}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="carrito.splice(${idx},1); renderCarrito();">X</button></td>
+          </tr>`;
       });
       document.getElementById("lbl-total").innerText = "Total: S/ " + total.toFixed(2);
       calcularVuelto();
       renderTopSellers();
     }
 
+    function alCambiarClienteVenta() {
+      const sel = document.getElementById("sel-cliente-venta");
+      const info = document.getElementById("lbl-cliente-info-venta");
+      if (!sel || !info) return;
+      const val = sel.value;
+      if (!val || val === "__PASO__") {
+        info.innerText = "Venta rápida sin registro mensual ni crédito.";
+        return;
+      }
+      const cli = clientes.find(c => c.nombre === val);
+      if (cli) {
+        info.innerText = `DNI/RUC: ${cli.dniRuc || 'S/D'} | Compras este mes: S/ ${Number(cli.comprasMesActual || 0).toFixed(2)} | Deuda: S/ ${Number(cli.deudaActual || 0).toFixed(2)}`;
+      }
+    }
+
     function toggleClienteCredito(val) {
-      document.getElementById("box-credito").style.display = (val === "Crédito") ? "block" : "none";
       if (val !== "Efectivo" && val !== "Crédito") {
         establecerPagoExacto();
       }
@@ -849,11 +1180,23 @@
       }
       if (carrito.length === 0) return alert("El carrito está vacío.");
       const modo = document.getElementById("pay-mode").value;
-      const cliente = document.getElementById("sel-cliente-credito").value;
+      const selCliVal = document.getElementById("sel-cliente-venta").value;
+      const esRecurrente = (selCliVal && selCliVal !== "__PASO__");
+
+      let nombreClienteVenta = sunatConfig.clientePaso || "Cliente de Paso";
+      let dniClienteVenta = "";
+
+      if (esRecurrente) {
+        const cliObj = clientes.find(c => c.nombre === selCliVal);
+        nombreClienteVenta = cliObj ? cliObj.nombre : selCliVal;
+        dniClienteVenta = cliObj ? (cliObj.dniRuc || "") : "";
+      }
+
+      if (modo === "Crédito" && !esRecurrente) {
+        return alert("Para vender a Crédito / Fiado debes seleccionar un cliente registrado en el selector 'Cliente de la Venta'.");
+      }
+
       const totalVenta = obtenerTotalCarrito();
-
-      if (modo === "Crédito" && !cliente) return alert("Seleccione un cliente para crédito.");
-
       let montoPagado = parseFloat(document.getElementById("monto-pagado").value);
       if (modo === "Crédito") {
         montoPagado = 0;
@@ -869,7 +1212,9 @@
         items: carrito,
         cajero: usuarioActual.usuario,
         metodoPago: modo,
-        clienteNombre: cliente,
+        clienteNombre: nombreClienteVenta,
+        clienteDni: dniClienteVenta,
+        esClienteRecurrente: esRecurrente,
         montoPagado: montoPagado,
         vuelto: vueltoCalculado
       };
@@ -884,14 +1229,18 @@
           vuelto: vueltoCalculado,
           cajero: usuarioActual.usuario,
           metodoPago: modo,
+          clienteNombre: nombreClienteVenta,
+          clienteDni: dniClienteVenta,
           fecha: new Date().toLocaleString()
         };
-        alert(`¡Venta registrada con éxito!\nTotal: S/ ${totalVenta.toFixed(2)} | Pagó: S/ ${montoPagado.toFixed(2)} | Vuelto: S/ ${vueltoCalculado.toFixed(2)}`);
+        alert(`¡Venta registrada con éxito!\nCliente: ${nombreClienteVenta}\nTotal: S/ ${totalVenta.toFixed(2)} | Pagó: S/ ${montoPagado.toFixed(2)} | Vuelto: S/ ${vueltoCalculado.toFixed(2)}`);
         if (confirm("¿Deseas imprimir el comprobante electrónico de esta venta ahora?")) {
           imprimirUltimoComprobante();
         }
         carrito = [];
         document.getElementById("monto-pagado").value = "";
+        document.getElementById("sel-cliente-venta").value = "__PASO__";
+        alCambiarClienteVenta();
         renderCarrito();
         await cargarDatosBD(false);
       } else {
@@ -967,6 +1316,8 @@
       const nroDoc = (tipoComprobante === "2") ? serieFacturaTxt : ("Nro: " + venta.idVenta);
       const montoPagadoTxt = Number(venta.montoPagado ?? venta.total).toFixed(2);
       const vueltoTxt = Number(venta.vuelto ?? 0).toFixed(2);
+      const cliNombre = venta.clienteNombre || sunatConfig.clientePaso || "Cliente de Paso";
+      const cliDni = venta.clienteDni ? venta.clienteDni : "---";
 
       let lineas = [];
       lineas.push(centrarBT(nombreNegocio.toUpperCase()));
@@ -978,6 +1329,9 @@
       lineas.push(centrarBT(nroDoc));
       lineas.push(centrarBT("Fecha: " + venta.fecha));
       lineas.push(centrarBT("Cajero: " + venta.cajero));
+      lineas.push(sep);
+      lineas.push(envolverTextoBT("Cliente: " + cliNombre).join("\n"));
+      lineas.push(envolverTextoBT("DNI/RUC: " + cliDni).join("\n"));
       lineas.push(sep);
       lineas.push(filaDosColumnasBT("Cant. Descripcion", "Total"));
       lineas.push(sep);
@@ -1244,6 +1598,8 @@
 
       const montoPagadoTxt = Number(ultimaVentaRegistrada.montoPagado ?? ultimaVentaRegistrada.total).toFixed(2);
       const vueltoTxt = Number(ultimaVentaRegistrada.vuelto ?? 0).toFixed(2);
+      const cliNombre = ultimaVentaRegistrada.clienteNombre || sunatConfig.clientePaso || "Cliente de Paso";
+      const cliDni = ultimaVentaRegistrada.clienteDni || "---";
 
       let htmlContenido = `
         <html>
@@ -1298,8 +1654,9 @@
               break-inside: avoid !important;
             }
             .text-center { text-align: center; }
+            .text-left { text-align: left; }
             .text-right { text-align: right; }
-            h3, h4, p { margin: 3px 0; color: #000000 !important; font-weight: bold; text-align: center; }
+            h3, h4, p { margin: 3px 0; color: #000000 !important; font-weight: bold; }
             hr { border: none; border-top: 1.5px dashed #000000 !important; margin: 6px 0; }
             table { width: 100%; border-collapse: collapse; margin: 0 auto; }
             th, td {
@@ -1325,6 +1682,11 @@
               <hr>
               <h4>${tipoComprobante === "2" ? "FACTURA ELECTRÓNICA" : "BOLETA DE VENTA ELECTRÓNICA"}</h4>
               <p>${tipoComprobante === "2" ? serieFacturaTxt : 'N° ' + numComprobante}<br>Fecha: ${ultimaVentaRegistrada.fecha}<br>Cajero: ${ultimaVentaRegistrada.cajero}</p>
+            </div>
+            <hr>
+            <div class="text-left">
+              <p style="margin:2px 0;">CLIENTE: ${cliNombre}</p>
+              <p style="margin:2px 0;">DNI / RUC: ${cliDni}</p>
             </div>
             <hr>
             <table>
@@ -1383,14 +1745,154 @@
       }
     }
 
+    function obtenerClientesConCumpleCercano() {
+      const hoy = new Date();
+      hoy.setHours(0, 0, 0, 0);
+      const encontrados = [];
+
+      clientes.forEach(c => {
+        if (!c.cumpleanos) return;
+        const partes = String(c.cumpleanos).split("-");
+        if (partes.length < 3) return;
+        const mes = parseInt(partes[1], 10) - 1;
+        const dia = parseInt(partes[2], 10);
+        if (isNaN(mes) || isNaN(dia)) return;
+
+        let proximo = new Date(hoy.getFullYear(), mes, dia);
+        proximo.setHours(0, 0, 0, 0);
+        if (proximo < hoy) {
+          proximo = new Date(hoy.getFullYear() + 1, mes, dia);
+        }
+        const diffDias = Math.round((proximo - hoy) / (1000 * 60 * 60 * 24));
+        if (diffDias >= 0 && diffDias <= 7) {
+          encontrados.push({ ...c, diasFaltantes: diffDias });
+        }
+      });
+
+      return encontrados.sort((a, b) => a.diasFaltantes - b.diasFaltantes);
+    }
+
+    function verificarCumpleanosClientes() {
+      const cumpleneros = obtenerClientesConCumpleCercano();
+
+      const boxClientes = document.getElementById("box-cumpleanos-clientes");
+      const listaClientes = document.getElementById("lista-cumpleanos-clientes");
+      if (cumpleneros.length > 0) {
+        boxClientes.style.display = "block";
+        listaClientes.innerHTML = cumpleneros.map(c => {
+          const badge = c.diasFaltantes === 0 ? "🎉 ¡HOY ES SU CUMPLEAÑOS!" : `En ${c.diasFaltantes} día(s) (${c.cumpleanos})`;
+          return `<div style="padding:5px 0; border-bottom:1px dashed #ffa000;">
+            <b>${c.nombre}</b> — <span style="color:#bf360c; font-weight:bold;">${badge}</span> | Compras del mes: <b>S/ ${Number(c.comprasMesActual || 0).toFixed(2)}</b>
+          </div>`;
+        }).join("");
+      } else {
+        boxClientes.style.display = "none";
+      }
+
+      const dock = document.getElementById("bday-dock");
+      dock.innerHTML = "";
+      cumpleneros.forEach(c => {
+        if (cumpleanosDescartados.has(c.nombre)) return;
+        const cuando = c.diasFaltantes === 0 ? "¡Cumple años HOY!" : `Cumple años en ${c.diasFaltantes} día(s) (${c.cumpleanos})`;
+        const card = document.createElement("div");
+        card.className = "bday-toast";
+        card.innerHTML = `
+          <button class="bday-toast-close" title="Cerrar alerta" onclick="cerrarAlertaCumple('${c.nombre.replace(/'/g, "\\'")}')">×</button>
+          <div style="font-weight:bold; color:#e65100; margin-bottom:3px;">🎂 ¡Cumpleaños de Cliente!</div>
+          <div><b>${c.nombre}</b></div>
+          <div style="color:#bf360c; font-weight:bold;">${cuando}</div>
+          <div style="margin-top:3px;">Compras acumuladas este mes: <b>S/ ${Number(c.comprasMesActual || 0).toFixed(2)}</b></div>
+        `;
+        dock.appendChild(card);
+      });
+    }
+
+    function cerrarAlertaCumple(nombreCliente) {
+      cumpleanosDescartados.add(nombreCliente);
+      verificarCumpleanosClientes();
+    }
+
     function renderClientes() {
       const tbody = document.querySelector("#tbl-clientes tbody");
       tbody.innerHTML = "";
       const esEspectador = usuarioActual && usuarioActual.rol === "Espectador";
       clientes.forEach(c => {
-        const btnAbono = esEspectador ? "-" : `<button class="btn btn-info" onclick="abonarDeuda('${c.nombre}')">Abonar</button>`;
-        tbody.innerHTML += `<tr><td>${c.nombre}</td><td>${c.telefono}</td><td>S/ ${c.limiteCredito}</td><td>S/ ${c.deudaActual}</td><td>${btnAbono}</td></tr>`;
+        const btnAbono = esEspectador ? "" : `<button class="btn btn-info btn-sm" onclick="abonarDeuda('${c.nombre.replace(/'/g, "\\'")}')">Abonar</button> `;
+        const btnDetalle = `<button class="btn btn-purple btn-sm" onclick="verDetalleCliente('${c.nombre.replace(/'/g, "\\'")}')">📋 Detalle</button>`;
+        tbody.innerHTML += `
+          <tr>
+            <td><b>${c.nombre}</b><br><small style="color:#666;">${c.dniRuc || 'Sin DNI'}</small></td>
+            <td>${c.telefono || '-'}</td>
+            <td>${c.cumpleanos || '-'}</td>
+            <td><b>S/ ${Number(c.comprasMesActual || 0).toFixed(2)}</b></td>
+            <td>S/ ${Number(c.limiteCredito || 0).toFixed(2)}</td>
+            <td style="color:${c.deudaActual > 0 ? '#dc3545' : '#28a745'}; font-weight:bold;">S/ ${Number(c.deudaActual || 0).toFixed(2)}</td>
+            <td>${btnAbono}${btnDetalle}</td>
+          </tr>`;
       });
+    }
+
+    async function verDetalleCliente(nombreCliente) {
+      const cli = clientes.find(c => c.nombre === nombreCliente);
+      document.getElementById("titulo-detalle-cliente").innerText = `📋 Historial de ${nombreCliente}`;
+      document.getElementById("resumen-detalle-cliente").innerHTML = cli
+        ? `<b>DNI/RUC:</b> ${cli.dniRuc || '-'} | <b>Compras del Mes:</b> S/ ${Number(cli.comprasMesActual || 0).toFixed(2)} | <b>Deuda Actual:</b> S/ ${Number(cli.deudaActual || 0).toFixed(2)}`
+        : "";
+      document.getElementById("tbody-detalle-compras").innerHTML = `<tr><td colspan="6" style="text-align:center;">Cargando historial desde Google Sheets...</td></tr>`;
+      document.getElementById("tbody-detalle-creditos").innerHTML = "";
+      document.getElementById("modal-detalle-cliente").style.display = "block";
+      mostrarSubTabDetalle('compras');
+
+      try {
+        const res = await fetch(`${URL_SCRIPT}?action=historialCliente&nombre=${encodeURIComponent(nombreCliente)}`);
+        const data = await res.json();
+        if (data && data.status === "SUCCESS") {
+          const tbCompras = document.getElementById("tbody-detalle-compras");
+          tbCompras.innerHTML = "";
+          if (!data.compras || data.compras.length === 0) {
+            tbCompras.innerHTML = `<tr><td colspan="6" style="text-align:center;">No se encontraron compras registradas para este cliente.</td></tr>`;
+          } else {
+            data.compras.forEach(item => {
+              tbCompras.innerHTML += `
+                <tr>
+                  <td>${item.fecha}</td>
+                  <td>${item.descripcion}</td>
+                  <td>${item.cantidad}</td>
+                  <td>S/ ${Number(item.precioUnitario).toFixed(2)}</td>
+                  <td><b>S/ ${Number(item.total).toFixed(2)}</b></td>
+                  <td>${item.metodoPago}</td>
+                </tr>`;
+            });
+          }
+
+          const tbCred = document.getElementById("tbody-detalle-creditos");
+          tbCred.innerHTML = "";
+          if (!data.movimientosCredito || data.movimientosCredito.length === 0) {
+            tbCred.innerHTML = `<tr><td colspan="3" style="text-align:center;">Sin movimientos de crédito registrados.</td></tr>`;
+          } else {
+            data.movimientosCredito.forEach(m => {
+              const color = m.monto > 0 ? "#dc3545" : "#28a745";
+              tbCred.innerHTML += `
+                <tr>
+                  <td>${m.fecha}</td>
+                  <td>${m.detalle}</td>
+                  <td style="color:${color}; font-weight:bold;">S/ ${Number(m.monto).toFixed(2)}</td>
+                </tr>`;
+            });
+          }
+        }
+      } catch (e) {
+        document.getElementById("tbody-detalle-compras").innerHTML = `<tr><td colspan="6" style="color:red;">Error al consultar historial: ${e.message}</td></tr>`;
+      }
+    }
+
+    function mostrarSubTabDetalle(cual) {
+      document.getElementById("subtab-detalle-compras").style.display = (cual === 'compras') ? 'block' : 'none';
+      document.getElementById("subtab-detalle-creditos").style.display = (cual === 'creditos') ? 'block' : 'none';
+    }
+
+    function cerrarDetalleCliente() {
+      document.getElementById("modal-detalle-cliente").style.display = "none";
     }
 
     async function abonarDeuda(nombre) {
@@ -1422,9 +1924,18 @@
     }
 
     function renderSelects() {
-      const selCred = document.getElementById("sel-cliente-credito");
-      selCred.innerHTML = "<option value=''>-- Seleccionar --</option>";
-      clientes.forEach(c => selCred.innerHTML += `<option value="${c.nombre}">${c.nombre} (Deuda: S/ ${c.deudaActual})</option>`);
+      const selVenta = document.getElementById("sel-cliente-venta");
+      if (selVenta) {
+        const prev = selVenta.value || "__PASO__";
+        const nombrePaso = sunatConfig.clientePaso || "Cliente de Paso";
+        selVenta.innerHTML = `<option value="__PASO__">🚶 ${nombrePaso} (Por defecto)</option>`;
+        clientes.forEach(c => {
+          selVenta.innerHTML += `<option value="${c.nombre}">⭐ ${c.nombre} ${c.dniRuc ? '(' + c.dniRuc + ')' : ''}</option>`;
+        });
+        selVenta.value = prev;
+        if (!selVenta.value) selVenta.value = "__PASO__";
+        alCambiarClienteVenta();
+      }
 
       llenarSelectMerma(codigosBarra);
     }
@@ -1449,28 +1960,128 @@
       llenarSelectMerma(filtrados);
     }
 
+    function actualizarFechaHoraActualGasto() {
+      const ahora = new Date();
+      const yyyy = ahora.getFullYear();
+      const mm = String(ahora.getMonth() + 1).padStart(2, '0');
+      const dd = String(ahora.getDate()).padStart(2, '0');
+      const hh = String(ahora.getHours()).padStart(2, '0');
+      const min = String(ahora.getMinutes()).padStart(2, '0');
+
+      const elFecha = document.getElementById("gasto-fecha");
+      const elHora = document.getElementById("gasto-hora");
+      if (elFecha) elFecha.value = `${yyyy}-${mm}-${dd}`;
+      if (elHora) elHora.value = `${hh}:${min}`;
+    }
+
+    function toggleFechaHoraGasto(usarAhora) {
+      const elFecha = document.getElementById("gasto-fecha");
+      const elHora = document.getElementById("gasto-hora");
+      if (usarAhora) {
+        actualizarFechaHoraActualGasto();
+        elFecha.setAttribute("readonly", true);
+        elHora.setAttribute("readonly", true);
+        elFecha.style.background = "#e9ecef";
+        elHora.style.background = "#e9ecef";
+      } else {
+        elFecha.removeAttribute("readonly");
+        elHora.removeAttribute("readonly");
+        elFecha.style.background = "#ffffff";
+        elHora.style.background = "#ffffff";
+      }
+    }
+
+    async function guardarGasto() {
+      if (document.getElementById("chk-gasto-ahora").checked) {
+        actualizarFechaHoraActualGasto();
+      }
+      const fecha = document.getElementById("gasto-fecha").value;
+      const hora = document.getElementById("gasto-hora").value;
+      const categoria = document.getElementById("gasto-cat").value;
+      const descripcion = document.getElementById("gasto-desc").value.trim();
+      const importe = parseFloat(document.getElementById("gasto-importe").value);
+      const metodoPago = document.getElementById("gasto-metodo").value;
+      const numComprobante = document.getElementById("gasto-comprobante").value.trim();
+      const observaciones = document.getElementById("gasto-obs").value.trim();
+
+      if (!fecha || !hora) return alert("Indique la fecha y hora del gasto.");
+      if (!descripcion) return alert("Ingrese la descripción del gasto.");
+      if (isNaN(importe) || importe <= 0) return alert("Ingrese un importe válido mayor a 0.");
+
+      const payload = {
+        fecha, hora, categoria, descripcion, importe,
+        metodoPago, numComprobante, observaciones,
+        cajero: usuarioActual ? usuarioActual.usuario : ""
+      };
+
+      mostrarToastImpresion("Guardando gasto...", "info", 0);
+      const res = await enviarServidor("registrarGasto", payload);
+      if (res && res.status === "SUCCESS") {
+        mostrarToastImpresion("✅ Gasto registrado correctamente.", "success", 3000);
+        document.getElementById("gasto-desc").value = "";
+        document.getElementById("gasto-importe").value = "";
+        document.getElementById("gasto-comprobante").value = "";
+        document.getElementById("gasto-obs").value = "";
+        await cargarDatosBD(false);
+      } else {
+        mostrarToastImpresion("❌ Error al guardar gasto.", "error", 3500);
+        alert("Error al registrar gasto: " + (res && res.message ? res.message : "Error de conexión"));
+      }
+    }
+
+    function renderGastos() {
+      const tbody = document.querySelector("#tbl-gastos tbody");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+      if (gastosLista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">No hay gastos registrados.</td></tr>`;
+        return;
+      }
+      [...gastosLista].reverse().forEach(g => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${g.fecha} ${g.hora}</td>
+            <td>${g.categoria}</td>
+            <td>${g.descripcion}</td>
+            <td style="color:#dc3545; font-weight:bold;">S/ ${Number(g.importe || 0).toFixed(2)}</td>
+            <td>${g.metodoPago}</td>
+            <td>${g.numComprobante || '-'}</td>
+            <td>${g.observaciones || '-'}</td>
+          </tr>`;
+      });
+    }
+
     function renderCortes() {
       const tbody = document.querySelector("#tbl-cortes tbody");
       tbody.innerHTML = "";
       if (cortesZ.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;">No hay cortes previos registrados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;">No hay cortes previos registrados.</td></tr>`;
         return;
       }
       cortesZ.forEach(cz => {
-        tbody.innerHTML += `<tr><td>${cz.idCorte}</td><td>${cz.tipo}</td><td>${cz.fecha}</td><td>${cz.cajero}</td><td>S/ ${cz.efectivo}</td><td>S/ ${cz.yape}</td><td>S/ ${cz.plin}</td><td>S/ ${cz.diferencia}</td></tr>`;
+        tbody.innerHTML += `<tr><td>${cz.idCorte}</td><td>${cz.tipo}</td><td>${cz.fecha}</td><td>${cz.cajero}</td><td>S/ ${Number(cz.efectivo).toFixed(2)}</td><td>S/ ${Number(cz.gastosEfectivo || 0).toFixed(2)}</td><td>S/ ${Number(cz.yape).toFixed(2)}</td><td>S/ ${Number(cz.plin).toFixed(2)}</td><td>S/ ${Number(cz.diferencia).toFixed(2)}</td></tr>`;
       });
     }
 
     async function guardarCliente() {
+      const nombre = document.getElementById("cli-nom").value.trim();
+      if (!nombre) return alert("Ingrese el nombre completo del cliente.");
+
       const payload = {
-        nombre: document.getElementById("cli-nom").value,
-        dniRuc: document.getElementById("cli-dni").value,
-        telefono: document.getElementById("cli-tel").value,
+        nombre: nombre,
+        dniRuc: document.getElementById("cli-dni").value.trim(),
+        telefono: document.getElementById("cli-tel").value.trim(),
+        cumpleanos: document.getElementById("cli-cumple").value,
         limiteCredito: document.getElementById("cli-lim").value
       };
       const res = await enviarServidor("registrarCliente", payload);
       if (res && res.status === "SUCCESS") {
         alert("¡Cliente guardado!");
+        document.getElementById("cli-nom").value = "";
+        document.getElementById("cli-dni").value = "";
+        document.getElementById("cli-tel").value = "";
+        document.getElementById("cli-cumple").value = "";
+        document.getElementById("cli-lim").value = "";
         await cargarDatosBD(false);
       } else {
         alert("Error al guardar cliente: " + (res.message || "Error de conexión"));
@@ -1524,7 +2135,7 @@
       const ef = parseFloat(document.getElementById("corte-efectivo").value) || 0;
       const res = await enviarServidor("ejecutarCorte", { cajero: usuarioActual.usuario, montoInicial: montoCajaInicial, efectivoDeclarado: ef, tipo: tipo });
       if (res && res.status === "SUCCESS") {
-        alert(`¡${tipo === 'CORTE_X' ? 'Corte X de Turno' : 'Corte Z Final y Cierre Mensual Histórico'} registrado con éxito en la hoja de Excel!`);
+        alert(`¡${tipo === 'CORTE_X' ? 'Corte X de Turno' : 'Corte Z Final y Cierre Mensual Histórico'} registrado!\nVentas Efectivo: S/ ${Number(res.efectivo).toFixed(2)}\nGastos Efectivo: S/ ${Number(res.gastosEfectivo || 0).toFixed(2)}\nDiferencia en Caja: S/ ${Number(res.diferencia).toFixed(2)}`);
         await cargarDatosBD(false);
       } else {
         alert("Error al ejecutar corte: " + (res.message || "Error de conexión"));
@@ -1569,7 +2180,6 @@
           const workbook = XLSX.read(data, { type: 'array', cellDates: true });
           const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: "" });
 
-          // 1. Limpiar y formatear filas
           const rows = rawRows
             .filter(r => String(r.id || "").trim() !== "")
             .map(r => {
@@ -1605,7 +2215,6 @@
             return;
           }
 
-          // 2. Dividir en lotes de 12 filas (URL segura < 3500 caracteres, sin bloqueo CORS)
           const TAMANO_LOTE = 12;
           const totalLotes = Math.ceil(rows.length / TAMANO_LOTE);
           let totalProdNuevos = 0;
