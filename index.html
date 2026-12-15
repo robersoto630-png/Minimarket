@@ -771,7 +771,7 @@
         </div>
 
         <div class="flex-2" style="overflow-x:auto;">
-          <h4>Historial de Gastos Registrados</h4>
+          <h4>Historial de Gastos Registrados (Caja y Mensual G_YYYY_MM)</h4>
           <table id="tbl-gastos">
             <thead>
               <tr>
@@ -781,7 +781,7 @@
                 <th>Importe</th>
                 <th>Método</th>
                 <th>Comprobante</th>
-                <th>Obs.</th>
+                <th>Hoja / Obs.</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -833,11 +833,11 @@
           <div id="box-corte-fecha-admin" style="display:none; background:#fff3cd; border:1px solid #ffeeba; padding:8px; border-radius:4px; margin-top:8px;">
             <label style="font-weight:bold; font-size:12px; color:#856404;">📅 Fecha específica para Corte Z (Admin - Opcional):</label>
             <input type="date" id="corte-fecha-especifica" style="margin-bottom:2px;">
-            <small style="color:#856404; display:block;">Si se deja vacío, realiza el Corte Z de todas las ventas pendientes actuales en caja.</small>
+            <small style="color:#856404; display:block;">Si se indica fecha, consulta ventas en V_YYYY_MM / Ventas y gastos en G_YYYY_MM / Gastos. Si se deja vacío, toma las ventas y gastos pendientes en caja y los archiva en V_YYYY_MM y G_YYYY_MM.</small>
           </div>
 
           <p style="font-size:12px; color:#555; margin:6px 0;">
-            * El cuadre de efectivo descuenta automáticamente los gastos pagados en <b>Efectivo</b> y excluye ventas anuladas.
+            * El cuadre de efectivo descuenta automáticamente los gastos pagados en <b>Efectivo</b>, excluye ventas anuladas y archiva los gastos en la hoja mensual <b>G_YYYY_MM</b> al ejecutar Corte Z.
           </p>
 
           <div style="display:flex; gap:10px; margin-top:10px;">
@@ -3161,7 +3161,14 @@
         tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">No hay gastos registrados.</td></tr>`;
         return;
       }
-      [...gastosLista].reverse().forEach(g => {
+      const ordenados = [...gastosLista].sort((a, b) => {
+        const fA = `${a.fecha || ""} ${a.hora || ""}`;
+        const fB = `${b.fecha || ""} ${b.hora || ""}`;
+        return fB.localeCompare(fA);
+      });
+      ordenados.forEach(g => {
+        const hojaBadge = g.hojaOrigen ? `<span style="background:#eef2ff; color:#1e3a8a; padding:1px 5px; border-radius:4px; font-size:11px; font-weight:600;">${g.hojaOrigen}</span>` : "";
+        const obsTxt = g.observaciones ? `<br><small style="color:#555;">${g.observaciones}</small>` : "";
         tbody.innerHTML += `
           <tr>
             <td>${g.fecha} ${g.hora}</td>
@@ -3170,7 +3177,7 @@
             <td style="color:#dc3545; font-weight:bold;">S/ ${Number(g.importe || 0).toFixed(2)}</td>
             <td>${g.metodoPago}</td>
             <td>${g.numComprobante || '-'}</td>
-            <td>${g.observaciones || '-'}</td>
+            <td>${hojaBadge}${obsTxt}</td>
           </tr>`;
       });
     }
@@ -3282,7 +3289,7 @@
         fechaEspecifica: fechaEsp
       });
       if (res && res.status === "SUCCESS") {
-        alert(`¡${tipo === 'CORTE_X' ? 'Corte X de Turno' : 'Corte Z Final'} registrado!${fechaEsp ? '\nFecha filtrada: ' + fechaEsp : ''}\nVentas Efectivo: S/ ${Number(res.efectivo).toFixed(2)}\nGastos Efectivo: S/ ${Number(res.gastosEfectivo || 0).toFixed(2)}\nDiferencia en Caja: S/ ${Number(res.diferencia).toFixed(2)}`);
+        alert(`¡${tipo === 'CORTE_X' ? 'Corte X de Turno' : 'Corte Z Final'} registrado!${fechaEsp ? '\nFecha consultada: ' + fechaEsp : ''}\nVentas Efectivo: S/ ${Number(res.efectivo).toFixed(2)}\nGastos Efectivo: S/ ${Number(res.gastosEfectivo || 0).toFixed(2)}\nDiferencia en Caja: S/ ${Number(res.diferencia).toFixed(2)}`);
         document.getElementById("corte-fecha-especifica").value = "";
         await cargarDatosBD(false);
       } else {
