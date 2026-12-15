@@ -757,7 +757,7 @@
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
             <div>
               <strong id="lbl-alerta-duplicados" style="color:#b91c1c;">✅ Sin duplicados detectados</strong>
-              <div style="font-size:12px; color:#475569;">Auditoría automática de ventas repetidas por mismo ID o misma firma/producto.</div>
+              <div style="font-size:12px; color:#475569;">Auditoría automática de ventas repetidas por mismo ID, mismos ID_productos consecutivos o misma firma.</div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-warning btn-sm" onclick="togglePanelDuplicados()">🔍 Revisar Duplicados</button>
@@ -848,6 +848,7 @@
                   <th>Gastos Ef.</th>
                   <th>Yape</th>
                   <th>Plin</th>
+                  <th>Crédito</th>
                   <th>Diferencia</th>
                   <th id="th-corte-accion" style="display:none;">Acción</th>
                 </tr>
@@ -1107,9 +1108,25 @@
       return String(hojaOrigen || "").trim().toUpperCase() === "VENTAS";
     }
 
+    function obtenerFirmaIdsProductos(venta) {
+      if (!Array.isArray(venta.items) || venta.items.length === 0) {
+        return "RESUMEN:" + normalizarTexto(venta.resumenItems || "");
+      }
+      const mapaCant = new Map();
+      venta.items.forEach(it => {
+        const kProd = String(it.id || it.idProducto || ("DESC:" + normalizarTexto(it.descripcion || ""))).trim();
+        const cant = Number(it.cantidad) || 0;
+        mapaCant.set(kProd, (mapaCant.get(kProd) || 0) + cant);
+      });
+      return Array.from(mapaCant.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([idP, c]) => `${idP}:${c}`)
+        .join("|");
+    }
+
     function detectarDuplicadosEnHistorial() {
       const grupos = [];
-      const activas = historialVentasLista.filter(v => String(v.estado || "ACTIVA").toUpperCase() !== "ANULADA");
+      const activas = historialVentasLista.filter(v => String(v.estado || "ACTIVA").toUpperCase() === "ACTIVA");
 
       // 1. Mismo ID en hoja principal Ventas
       const porIdPrincipal = new Map();
@@ -1170,27 +1187,42 @@
         });
       });
 
-      // 3. Misma firma de venta con distinto ID en el mismo minuto y hoja principal Ventas
-      const porFirma = new Map();
-      activas.forEach(v => {
-        if (!esHojaPrincipalVentas(v.hojaOrigen)) return;
-        const dt = new Date(v.timestamp || 0);
-        const minutoBucket = isNaN(dt.getTime()) || v.timestamp === 0
-          ? String(v.fecha || "").slice(0, 16)
-          : `${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()} ${dt.getHours()}:${dt.getMinutes()}`;
-        const firma = `${minutoBucket}|${normalizarTexto(v.clienteNombre)}|${Number(v.total || 0).toFixed(2)}|${normalizarTexto(v.metodoPago)}|${normalizarTexto(v.resumenItems)}`;
-        if (!porFirma.has(firma)) porFirma.set(firma, []);
-        porFirma.get(firma).push(v);
-      });
+      // 3. Dos o más ID_ventas consecutivos (en fila/orden) con los mismos ID_productos
+      const ordenadasFila = activas
+        .filter(v => esHojaPrincipalVentas(v.hojaOrigen))
+        .sort((a, b) => (a.rowIndex || 0) - (b.rowIndex || 0));
 
-      porFirma.forEach(lista => {
-        const idsUnicos = new Set(lista.map(x => x.idVenta));
-        if (lista.length > 1 && idsUnicos.size > 1) {
-          const orden = [...lista].sort((a, b) => (a.rowIndex || 0) - (b.rowIndex || 0));
-          const conservar = orden[0];
-          const exceso = orden.slice(1);
+      let i = 0;
+      while (i < ordenadasFila.length) {
+        const base = ordenadasFila[i];
+        const firmaIdsBase = obtenerFirmaIdsProductos(base);
+        const consecutivosMismoProd = [base];
+        let j = i + 1;
+
+        while (j < ordenadasFila.length) {
+          const sig = ordenadasFila[j];
+          const firmaSig = obtenerFirmaIdsProductos(sig);
+          if (firmaSig && firmaSig === firmaIdsBase && String(sig.idVenta) !== String(base.idVenta)) {
+            consecutivosMismoProd.push(sig);
+            j++;
+          } else {
+            break;
+          }
+        }
+
+        if (consecutivosMismoProd.length > 1) {
+          const conservar = consecutivosMismoProd[0];
+          const exceso = consecutivosMismoProd.slice(1);
+          const sumaCantTotal = consecutivosMismoProd.reduce(
+            (s, x) => s + (Array.isArray(x.items) ? x.items.reduce((acc, it) => acc + Number(it.cantidad || 0), 0) : 1),
+            0
+          );
+          const cantExceso = exceso.reduce(
+            (s, x) => s + (Array.isArray(x.items) ? x.items.reduce((acc, it) => acc + Number(it.cantidad || 0), 0) : 1),
+            0
+          );
           const montoExceso = exceso.reduce((s, x) => s + Number(x.total || 0), 0);
-          const cantExceso = exceso.reduce((s, x) => s + (Array.isArray(x.items) ? x.items.reduce((acc, it) => acc + Number(it.cantidad || 0), 0) : 1), 0);
+
           grupos.push({
             tipo: "DISTINTO_ID",
             idVenta: conservar.idVenta,
@@ -1199,10 +1231,12 @@
             exceso,
             excesoCantidad: cantExceso,
             montoExceso,
-            detalle: `Venta duplicada con distinto ID (${orden.map(x => x.idVenta).join(", ")}) — ${conservar.resumenItems || conservar.clienteNombre}`
+            detalle: `ID_ventas consecutivos con mismos ID_productos (${consecutivosMismoProd.map(x => x.idVenta).join(" → ")}) | Suma cant.: ${sumaCantTotal} | Exceso: ${cantExceso}`
           });
         }
-      });
+
+        i = j;
+      }
 
       return grupos;
     }
@@ -1216,7 +1250,8 @@
       if (!lbl) return;
       if (gruposDuplicadosDetectados.length > 0) {
         const totalExceso = gruposDuplicadosDetectados.reduce((s, g) => s + Number(g.montoExceso || 0), 0);
-        lbl.innerHTML = `🚨 Se detectaron <b>${gruposDuplicadosDetectados.length}</b> grupo(s) de ventas duplicadas (Exceso estimado: <b>S/ ${totalExceso.toFixed(2)}</b>)`;
+        const totalCantExceso = gruposDuplicadosDetectados.reduce((s, g) => s + Number(g.excesoCantidad || 0), 0);
+        lbl.innerHTML = `🚨 Se detectaron <b>${gruposDuplicadosDetectados.length}</b> grupo(s) duplicados (Cant. exceso: <b>${totalCantExceso}</b> | Monto exceso: <b>S/ ${totalExceso.toFixed(2)}</b>)`;
         if (btnAll) btnAll.style.display = esAdmin ? "inline-flex" : "none";
       } else {
         lbl.innerHTML = `✅ Sin duplicados detectados en el historial activo`;
@@ -3228,7 +3263,7 @@
       const tbody = document.querySelector("#tbl-cortes tbody");
       if (!tbody) return;
       const esAdmin = usuarioActual && usuarioActual.rol === "Administrador";
-      const cols = esAdmin ? 10 : 9;
+      const cols = esAdmin ? 11 : 10;
 
       if (cortesZ.length === 0) {
         tbody.innerHTML = `<tr><td colspan="${cols}" style="text-align:center;">No hay cortes previos registrados.</td></tr>`;
@@ -3236,7 +3271,7 @@
       }
       tbody.innerHTML = cortesZ.map(cz => {
         const tdAdmin = esAdmin ? `<td><button class="btn btn-danger btn-sm" onclick="eliminarCorteAdmin('${cz.idCorte}')">🗑️ Borrar</button></td>` : "";
-        return `<tr><td>${cz.idCorte}</td><td>${cz.tipo}</td><td>${cz.fecha}</td><td>${cz.cajero}</td><td>S/ ${Number(cz.efectivo).toFixed(2)}</td><td>S/ ${Number(cz.gastosEfectivo || 0).toFixed(2)}</td><td>S/ ${Number(cz.yape).toFixed(2)}</td><td>S/ ${Number(cz.plin).toFixed(2)}</td><td>S/ ${Number(cz.diferencia).toFixed(2)}</td>${tdAdmin}</tr>`;
+        return `<tr><td>${cz.idCorte}</td><td>${cz.tipo}</td><td>${cz.fecha}</td><td>${cz.cajero}</td><td>S/ ${Number(cz.efectivo).toFixed(2)}</td><td>S/ ${Number(cz.gastosEfectivo || 0).toFixed(2)}</td><td>S/ ${Number(cz.yape).toFixed(2)}</td><td>S/ ${Number(cz.plin).toFixed(2)}</td><td>S/ ${Number(cz.credito || 0).toFixed(2)}</td><td>S/ ${Number(cz.diferencia).toFixed(2)}</td>${tdAdmin}</tr>`;
       }).join("");
     }
 
@@ -3330,140 +3365,147 @@
         alert(
           `¡${tipo === "CORTE_X" ? "Corte X de Turno" : "Corte Z Final"} registrado!` +
           (fechaEsp ? `\nFecha consultada: ${fechaEsp}` : "") +
+          `\nEstado de ventas considerado: ACTIVA` +
           `\nEfectivo: S/ ${Number(res.efectivo || 0).toFixed(2)}` +
           `\nYape: S/ ${Number(res.yape || 0).toFixed(2)}` +
           `\nPlin: S/ ${Number(res.plin || 0).toFixed(2)}` +
-          `\nGastos Efectivo: S/ ${Number(res.gastosEfectivo || 0).toFixed(2)}` +
-          `\nDiferencia en Caja: S/ ${Number(res.diferencia || 0).toFixed(2)}`
+          `\nCrédito: S/ ${Number(res.credito || 0).toFixed(2)}` +
+          `\nGastos Ef.: S/ ${Number(res.gastosEfectivo || 0).toFixed(2)}` +
+          `\nDiferencia: S/ ${Number(res.diferencia || 0).toFixed(2)}`
         );
-        document.getElementById("corte-fecha-especifica").value = "";
         await cargarDatosBD(false);
       } else {
         mostrarToastImpresion("❌ Error al ejecutar corte.", "error", 3500);
-        alert("Error al ejecutar corte: " + (res && res.message ? res.message : "Error de conexión"));
+        alert("Error al ejecutar corte: " + (res.message || "Error de conexión"));
       }
     }
 
     function descargarPlantillaExcel() {
-      const plantilla = [{
-        "id": "P001",
-        "codigoBarras": "775000000000",
-        "descripcion": "Ejemplo Producto",
-        "aGranel": "NO",
-        "unidadMedida": "unidad",
-        "unidadesEmpaque": 1,
-        "costoUnidad": 2.50,
-        "costoMayor": 2.00,
-        "precioVenta": 4.00,
-        "precioMayor": 3.50,
-        "stockMinimo": 5,
-        "stockActual": 50,
-        "categoria": "Abarrotes",
-        "fechaVencimiento": "2026-12-31"
-      }];
-      const ws = XLSX.utils.json_to_sheet(plantilla);
+      const ws = XLSX.utils.aoa_to_sheet([
+        ["id", "codigoBarras", "descripcion", "aGranel", "unidadMedida", "unidadesEmpaque", "costoUnidad", "costoMayor", "precioVenta", "precioMayor", "stockMinimo", "categoria", "fechaVencimiento", "stockActual"],
+        ["P010", "7751234567890", "Gaseosa Cola 500ml", "NO", "botella", 12, 1.50, 1.30, 2.50, 2.20, 10, "Bebidas", "2026-12-31", 24],
+        ["P011", "7759876543210", "Azúcar Rubia a Granel", "SI", "kg", 1, 2.80, 2.60, 3.80, 3.50, 5, "Abarrotes", "", 15.5]
+      ]);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Plantilla");
-      XLSX.writeFile(wb, "Plantilla_Carga_Productos.xlsx");
-    }
-
-    function procesarExcelMasivo() {
-      const fileInput = document.getElementById("file-excel");
-      if (!fileInput.files.length) return alert("No hay archivo seleccionado.");
-
-      const btnSubir = document.getElementById("btn-subir-masivo");
-      btnSubir.disabled = true;
-      btnSubir.innerText = "Subiendo registros...";
-
-      const reader = new FileReader();
-      reader.onload = async function(e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: "array", cellDates: true });
-          const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: "" });
-
-          const rows = rawRows
-            .filter(r => String(r.id || "").trim() !== "")
-            .map(r => {
-              let venc = r.fechaVencimiento;
-              if (venc instanceof Date && !isNaN(venc.getTime())) {
-                const y = venc.getFullYear();
-                const m = String(venc.getMonth() + 1).padStart(2, "0");
-                const d = String(venc.getDate()).padStart(2, "0");
-                venc = `${y}-${m}-${d}`;
-              } else {
-                venc = String(venc || "").trim();
-              }
-              return {
-                id: String(r.id || "").trim(),
-                codigoBarras: String(r.codigoBarras || r.id || "").trim(),
-                descripcion: String(r.descripcion || "").trim(),
-                aGranel: String(r.aGranel || "NO").trim(),
-                unidadMedida: String(r.unidadMedida || "unidad").trim(),
-                unidadesEmpaque: Number(r.unidadesEmpaque) || 1,
-                costoUnidad: Number(r.costoUnidad) || 0,
-                costoMayor: Number(r.costoMayor) || 0,
-                precioVenta: Number(r.precioVenta) || 0,
-                precioMayor: Number(r.precioMayor) || 0,
-                stockMinimo: Number(r.stockMinimo) || 5,
-                stockActual: Number(r.stockActual) || 0,
-                categoria: String(r.categoria || "Otros").trim() || "Otros",
-                fechaVencimiento: venc
-              };
-            });
-
-          if (rows.length === 0) {
-            alert("El archivo no tiene filas válidas con ID.");
-            return;
-          }
-
-          const TAMANO_LOTE = 12;
-          const totalLotes = Math.ceil(rows.length / TAMANO_LOTE);
-          let totalProdNuevos = 0;
-          let totalLotesNuevos = 0;
-
-          for (let i = 0; i < totalLotes; i++) {
-            const lote = rows.slice(i * TAMANO_LOTE, (i + 1) * TAMANO_LOTE);
-            mostrarToastImpresion(`⏳ Subiendo lote ${i + 1} de ${totalLotes} (${Math.min((i + 1) * TAMANO_LOTE, rows.length)}/${rows.length} productos)...`, "info", 0);
-
-            const res = await enviarServidor("registroMasivoProductos", lote);
-            if (!res || res.status !== "SUCCESS") {
-              throw new Error(`Fallo en el lote ${i + 1}: ${res && res.message ? res.message : "Error desconocido"}`);
-            }
-
-            totalProdNuevos += Number(res.insertadosProductos || 0);
-            totalLotesNuevos += Number(res.insertadosLotes || 0);
-          }
-
-          mostrarToastImpresion("✅ Carga masiva completada al 100%", "success", 4000);
-          alert(`¡Carga exitosa!\nTotal procesados: ${rows.length}\nProductos nuevos creados: ${totalProdNuevos}\nLotes / Códigos agregados: ${totalLotesNuevos}`);
-          fileInput.value = "";
-          await cargarDatosBD(false);
-        } catch (err) {
-          mostrarToastImpresion("❌ Error en la carga masiva", "error", 4500);
-          alert("Error durante la carga masiva: " + err.message);
-        } finally {
-          btnSubir.disabled = false;
-          btnSubir.innerText = "2. Subir Archivo Masivo";
-        }
-      };
-      reader.readAsArrayBuffer(fileInput.files[0]);
+      XLSX.utils.book_append_sheet(wb, ws, "Plantilla_Productos");
+      XLSX.writeFile(wb, "plantilla_productos_minimarket.xlsx");
     }
 
     function descargarExcelProductos() {
-      if (codigosBarra.length === 0) return alert("No hay datos.");
-      const datosLimpios = codigosBarra.map(cb => ({
-        "ID_Producto": cb.id,
-        "Codigo_Barras": cb.codigoBarras,
-        "Descripcion": cb.descripcion,
-        "Precio_Venta": cb.precioVenta,
-        "Fecha_Vencimiento": cb.fechaVencimiento || "",
-        "Stock_Actual": cb.stockActual
-      }));
-      const ws = XLSX.utils.json_to_sheet(datosLimpios);
+      if (codigosBarra.length === 0) return alert("No hay lotes/productos para exportar.");
+      const filas = codigosBarra.map(cb => {
+        const p = productos.find(prod => prod.id === cb.id) || {};
+        return {
+          ID_Producto: cb.id,
+          Codigo_Barras: cb.codigoBarras || "",
+          Descripcion: cb.descripcion || p.descripcion || "",
+          Categoria: p.categoria || "Otros",
+          A_Granel: p.aGranel || "NO",
+          Unidad_Medida: p.unidadMedida || "unidad",
+          Unidades_Empaque: p.unidadesEmpaque || 1,
+          Costo_Unidad: p.costoUnidad || 0,
+          Costo_Mayor: p.costoMayor || 0,
+          Precio_Venta: cb.precioVenta || p.precioVenta || 0,
+          Precio_Mayor: p.precioMayor || 0,
+          Stock_Minimo: p.stockMinimo || 0,
+          Fecha_Vencimiento: cb.fechaVencimiento || "",
+          Stock_Lote: cb.stockActual || 0,
+          Stock_Total_Producto: p.stockActual || 0
+        };
+      });
+      const ws = XLSX.utils.json_to_sheet(filas);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Stock_Lotes");
-      XLSX.writeFile(wb, "Inventario_Lotes_Minimarket.xlsx");
+      XLSX.utils.book_append_sheet(wb, ws, "Lotes_Productos");
+      XLSX.writeFile(wb, `lotes_productos_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    function normalizarFechaExcel(val) {
+      if (!val) return "";
+      if (typeof val === "number" && val > 25000) {
+        const dt = new Date(Math.round((val - 25569) * 86400 * 1000));
+        return dt.toISOString().slice(0, 10);
+      }
+      const s = String(val).trim();
+      const matchIso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (matchIso) return `${matchIso[1]}-${matchIso[2].padStart(2, "0")}-${matchIso[3].padStart(2, "0")}`;
+      const matchLat = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (matchLat) return `${matchLat[3]}-${matchLat[2].padStart(2, "0")}-${matchLat[1].padStart(2, "0")}`;
+      return s;
+    }
+
+    async function procesarExcelMasivo() {
+      const inputFile = document.getElementById("file-excel");
+      if (!inputFile || !inputFile.files || inputFile.files.length === 0) return alert("Seleccione un archivo Excel (.xlsx, .xls o .csv) primero.");
+
+      const btnSubir = document.getElementById("btn-subir-masivo");
+      btnSubir.disabled = true;
+      btnSubir.innerText = "⏳ Subiendo...";
+      mostrarToastImpresion("Leyendo y cargando productos masivamente...", "info", 0);
+
+      try {
+        const dataBuffer = await inputFile.files[0].arrayBuffer();
+        const workbook = XLSX.read(dataBuffer, { type: "array" });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+        if (!rows || rows.length === 0) {
+          btnSubir.disabled = false;
+          btnSubir.innerText = "2. Subir Archivo Masivo";
+          mostrarToastImpresion("❌ Archivo sin filas válidas.", "error", 3500);
+          return alert("El archivo seleccionado no tiene filas de datos.");
+        }
+
+        const loteFormateado = [];
+        let numCorr = 1;
+        productos.forEach(p => {
+          const m = String(p.id || "").match(/^P(\d+)$/i);
+          if (m && parseInt(m[1], 10) >= numCorr) numCorr = parseInt(m[1], 10) + 1;
+        });
+
+        rows.forEach(r => {
+          const desc = String(r.descripcion || r.Descripcion || r.nombre || r.Nombre || "").trim();
+          const idRaw = String(r.id || r.ID || r.ID_Producto || "").trim();
+          if (!desc && !idRaw) return;
+          const idFinal = idRaw || ("P" + String(numCorr++).padStart(3, "0"));
+          const catFinal = String(r.categoria || r.Categoria || "Otros").trim() || "Otros";
+          loteFormateado.push({
+            id: idFinal,
+            codigoBarras: String(r.codigoBarras || r.Codigo_Barras || r.barras || "").trim(),
+            descripcion: desc || idFinal,
+            aGranel: String(r.aGranel || r.A_Granel || "NO").trim().toUpperCase() === "SI" ? "SI" : "NO",
+            unidadMedida: String(r.unidadMedida || r.Unidad_Medida || "unidad").trim() || "unidad",
+            unidadesEmpaque: parseFloat(r.unidadesEmpaque || r.Unidades_Empaque) || 1,
+            costoUnidad: parseFloat(r.costoUnidad || r.Costo_Unidad) || 0,
+            costoMayor: parseFloat(r.costoMayor || r.Costo_Mayor) || 0,
+            precioVenta: parseFloat(r.precioVenta || r.Precio_Venta || r.precio) || 0,
+            precioMayor: parseFloat(r.precioMayor || r.Precio_Mayor) || 0,
+            stockMinimo: parseFloat(r.stockMinimo || r.Stock_Minimo) || 5,
+            categoria: catFinal,
+            fechaVencimiento: normalizarFechaExcel(r.fechaVencimiento || r.Fecha_Vencimiento || r.vencimiento),
+            stockActual: parseFloat(r.stockActual || r.Stock_Actual || r.stock) || 0,
+            usuario: usuarioActual ? usuarioActual.usuario : ""
+          });
+        });
+
+        const res = await enviarServidor("registroMasivoProductos", loteFormateado);
+        btnSubir.disabled = false;
+        btnSubir.innerText = "2. Subir Archivo Masivo";
+
+        if (res && res.status === "SUCCESS") {
+          mostrarToastImpresion(`✅ Carga masiva lista: ${res.insertadosProductos || 0} productos, ${res.insertadosLotes || 0} lotes.`, "success", 4500);
+          alert(`¡Carga masiva completada!\nProductos procesados: ${res.insertadosProductos || 0}\nLotes procesados: ${res.insertadosLotes || 0}`);
+          inputFile.value = "";
+          await cargarDatosBD(false);
+        } else {
+          mostrarToastImpresion("❌ Error en carga masiva.", "error", 4000);
+          alert("Error en carga masiva: " + (res.message || "Error de conexión"));
+        }
+      } catch (err) {
+        btnSubir.disabled = false;
+        btnSubir.innerText = "2. Subir Archivo Masivo";
+        mostrarToastImpresion("❌ Error al leer el archivo.", "error", 4000);
+        alert("No se pudo procesar el archivo: " + err.message);
+      }
     }
   </script>
 </body>
