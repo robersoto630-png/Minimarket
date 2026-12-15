@@ -90,7 +90,7 @@
     }
     .topbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    #btn-offline-queue.has-pending {
+    #btn-offline-queue.has-pending, #btn-dup-alert.has-dups {
       background: #dc3545 !important;
       color: #fff !important;
       animation: pulseBadge 1.5s infinite;
@@ -271,7 +271,7 @@
       font-weight: 600;
     }
 
-    /* BADGES KARDEX */
+    /* BADGES KARDEX Y DUPLICADOS */
     .badge-mov {
       padding: 2px 6px;
       border-radius: 4px;
@@ -282,6 +282,40 @@
     .mov-INGRESO, .mov-DEVOLUCION { background: var(--success); }
     .mov-SALIDA { background: var(--danger); }
     .mov-AJUSTE { background: var(--warning); color: #000; }
+
+    .badge-dup-id {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-block;
+    }
+    .badge-dup-clone {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-block;
+    }
+    .dup-summary-bar {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-left: 5px solid #ea580c;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
 
     /* MODALES */
     .modal {
@@ -304,7 +338,7 @@
       max-width: 560px;
       box-shadow: 0 8px 25px rgba(0,0,0,0.25);
     }
-    .modal-lg { max-width: 820px; }
+    .modal-lg { max-width: 960px; }
 
     /* TOASTS Y CUMPLEAÑOS */
     #toast-impresion {
@@ -378,6 +412,7 @@
         <span id="user-display" style="background:#334155; padding:4px 9px; border-radius:4px; font-size:12px;"></span>
       </div>
       <div class="topbar-right">
+        <button id="btn-dup-alert" class="btn btn-warning btn-sm" style="display:none;" onclick="abrirModalVerificadorDuplicados()">🔎 Duplicados: 0</button>
         <button id="btn-offline-queue" class="btn btn-info btn-sm" onclick="abrirModalColaOffline()">📡 Pendientes: 0</button>
         <button id="btn-bt-status" class="btn btn-warning btn-sm" onclick="vincularImpresoraBluetooth(true)">🖨️ BT: Desconectado</button>
         <button class="btn btn-primary btn-sm" onclick="cargarDatosBD(true)">🔄 Actualizar BD</button>
@@ -771,7 +806,18 @@
         </div>
 
         <div class="flex-2" style="overflow-x:auto;">
-          <h4>Historial de Gastos Registrados (Caja y Mensual G_YYYY_MM)</h4>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h4 style="margin:0;">Historial de Gastos Activos en Caja (Pre-Corte Z)</h4>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <select id="filtro-gastos-vista" onchange="renderGastos()" style="width:210px; margin:0; padding:5px;">
+                <option value="ACTIVOS_CAJA">Solo Gastos Activos (Gastos)</option>
+                <option value="TODOS_CONSOLIDADOS">Todos (Incluye Archivados G_YYYY_MM)</option>
+              </select>
+            </div>
+          </div>
+          <small style="color:#555; display:block; margin-bottom:6px;">
+            * Al ejecutar un <b>Corte Z</b>, los gastos correspondientes se archivan en la hoja mensual <b>G_YYYY_MM</b> y salen de la vista activa de caja para evitar duplicar descuentos.
+          </small>
           <table id="tbl-gastos">
             <thead>
               <tr>
@@ -793,13 +839,25 @@
     <!-- SECCIÓN 6: HISTORIAL DE VENTAS (ADMIN) -->
     <div id="sec-historialVentas" class="panel" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <h4 style="margin:0;">🧾 Registro General de Ventas (Reimpresión y Anulación con Trazabilidad)</h4>
+        <h4 style="margin:0;">🧾 Registro General de Ventas (Reimpresión, Verificador de Duplicados y Anulación)</h4>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="btn-abrir-verificador-hist" class="btn btn-warning btn-sm" onclick="abrirModalVerificadorDuplicados()">🔎 Verificador de Duplicados</button>
           <input type="date" id="filtro-ventas-fecha" onchange="renderHistorialVentasAdmin()" style="width:155px; margin:0; padding:5px;">
           <input type="text" id="filtro-ventas-txt" placeholder="Buscar ID, cliente, cajero..." oninput="renderHistorialVentasAdmin()" style="width:210px; margin:0; padding:5px;">
           <button class="btn btn-info btn-sm" onclick="document.getElementById('filtro-ventas-fecha').value=''; document.getElementById('filtro-ventas-txt').value=''; renderHistorialVentasAdmin();">Limpiar Filtros</button>
         </div>
       </div>
+
+      <div id="banner-duplicados-hist" class="dup-summary-bar" style="display:none;">
+        <div>
+          <strong style="color:#9a3412;">⚠️ Se detectaron ventas duplicadas / triplicadas o clonadas con distinto ID:</strong>
+          <div id="texto-resumen-duplicados-hist" style="font-size:12.5px; color:#7c2d12; margin-top:2px;"></div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-warning btn-sm" onclick="abrirModalVerificadorDuplicados()">🔎 Abrir Verificador y Depurador</button>
+        </div>
+      </div>
+
       <div style="overflow-x:auto;">
         <table id="tbl-historial-ventas">
           <thead>
@@ -865,6 +923,48 @@
             <tbody></tbody>
           </table>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL VERIFICADOR Y DEPURADOR DE VENTAS DUPLICADAS (ADMIN) -->
+  <div id="modal-duplicados" class="modal">
+    <div class="modal-content modal-lg">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0;">🔎 Verificador y Depurador de Ventas Duplicadas</h3>
+        <button class="btn btn-danger btn-sm" onclick="cerrarModalVerificadorDuplicados()">Cerrar X</button>
+      </div>
+      <p style="font-size:13px; color:#4b5563; margin:8px 0;">
+        Detecta ventas repetidas (dobles/triples) con el <b>mismo ID_Venta</b> o ventas clonadas con <b>distinto ID_Venta</b> (mismo cliente, monto, método y detalle/hora cercana). Depurar conserva <b>1 copia válida</b> y extorna/anula el exceso (stock, crédito y caja).
+      </p>
+
+      <div id="resumen-verificador-dup" style="background:#f8fafc; border:1px solid #cbd5e1; padding:10px; border-radius:6px; margin-bottom:10px; font-size:13px;"></div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+        <select id="filtro-tipo-dup" onchange="renderTablaDuplicados()" style="width:240px; margin:0; padding:6px;">
+          <option value="TODOS">Todos los grupos sospechosos</option>
+          <option value="MISMO_ID">Mismo ID_Venta repetido (x2, x3...)</option>
+          <option value="DISTINTO_ID">Distinto ID_Venta (Posible clon / doble registro)</option>
+        </select>
+        <button id="btn-depurar-todos-dup" class="btn btn-danger btn-sm" onclick="depurarTodosLosDuplicados()">🧹 Depurar Todo el Exceso Automáticamente</button>
+        <button class="btn btn-info btn-sm" onclick="cargarDatosBD(false).then(() => renderTablaDuplicados())">🔄 Re-escanear BD</button>
+      </div>
+
+      <div style="max-height:380px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Tipo Detección</th>
+              <th>IDs / Referencia</th>
+              <th>Cliente</th>
+              <th>Detalle</th>
+              <th>Repeticiones</th>
+              <th>Impacto Exceso</th>
+              <th>Depurar</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-verificador-dup"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -1040,6 +1140,7 @@
     let cumpleanosDescartados = new Set();
     let procesandoVentaLock = false;
     let sincronizandoCola = false;
+    let gruposDuplicadosDetectados = [];
 
     let sunatConfig = {
       nombreNegocio: "Minimarket POS Pro",
@@ -1195,6 +1296,290 @@
     });
 
     cargarColaOffline();
+
+    // --- VERIFICADOR Y DEPURADOR DE VENTAS DUPLICADAS (ADMIN) ---
+    function normalizarFirmaDetalleVenta(v) {
+      const itemsArr = Array.isArray(v.items) ? v.items : [];
+      if (itemsArr.length > 0) {
+        return itemsArr
+          .map(it => `${String(it.id || "").trim()}|${normalizarTexto(it.descripcion)}|${Number(it.cantidad || 0)}|${Number(it.total || 0).toFixed(2)}`)
+          .sort()
+          .join("||");
+      }
+      return normalizarTexto(v.resumenItems || "") + "||" + Number(v.total || 0).toFixed(2);
+    }
+
+    function detectarGruposDuplicadosVentas() {
+      const activas = (historialVentasLista || []).filter(v => String(v.estado || "ACTIVA").toUpperCase() !== "ANULADA");
+      const grupos = [];
+      const idsYaAgrupados = new Set();
+
+      // 1. Agrupar por mismo ID_Venta repetido (misma hoja o múltiples hojas)
+      const porId = new Map();
+      activas.forEach(v => {
+        const idClean = String(v.idVenta || "").trim();
+        if (!idClean) return;
+        if (!porId.has(idClean)) porId.set(idClean, []);
+        porId.get(idClean).push(v);
+      });
+
+      porId.forEach((lista, idClean) => {
+        if (lista.length > 1) {
+          const ordenadas = [...lista].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+          const conservar = ordenadas[0];
+          const exceso = ordenadas.slice(1);
+          const montoExceso = exceso.reduce((s, x) => s + Number(x.total || 0), 0);
+          grupos.push({
+            idGrupo: "ID-" + idClean,
+            tipo: "MISMO_ID",
+            etiquetaTipo: `Mismo ID (x${lista.length})`,
+            idVentaPrincipal: idClean,
+            idsInvolucrados: [idClean],
+            clienteNombre: conservar.clienteNombre || "Cliente de Paso",
+            metodoPago: conservar.metodoPago || "-",
+            detalle: conservar.resumenItems || (conservar.items || []).map(i => `${i.cantidad}x ${i.descripcion}`).join(", "),
+            totalUnitario: Number(conservar.total || 0),
+            repeticiones: lista.length,
+            excesoCantidad: exceso.length,
+            montoExceso: montoExceso,
+            conservar: conservar,
+            exceso: exceso
+          });
+          idsYaAgrupados.add(idClean);
+        }
+      });
+
+      // 2. Agrupar ventas con DISTINTO ID_Venta pero mismo contenido/cliente/total y ventana de tiempo <= 2 min
+      const porFirma = new Map();
+      activas.forEach(v => {
+        const idClean = String(v.idVenta || "").trim();
+        const firma = `${normalizarTexto(v.clienteNombre)}|${normalizarTexto(v.metodoPago)}|${Number(v.total || 0).toFixed(2)}|${normalizarFirmaDetalleVenta(v)}`;
+        if (!porFirma.has(firma)) porFirma.set(firma, []);
+        porFirma.get(firma).push({ ...v, _idClean: idClean });
+      });
+
+      porFirma.forEach((lista, firma) => {
+        const idsDistintos = Array.from(new Set(lista.map(x => x._idClean).filter(Boolean)));
+        if (lista.length > 1 && idsDistintos.length > 1) {
+          const ordenadas = [...lista].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+          // Agrupar ocurrencias cercanas en el tiempo (<= 120 segundos) para evitar falsos positivos en días distintos
+          const clusters = [];
+          ordenadas.forEach(item => {
+            const ts = Number(item.timestamp || 0);
+            let colocado = false;
+            for (const cl of clusters) {
+              const baseTs = Number(cl[0].timestamp || 0);
+              if ((ts === 0 && baseTs === 0) || Math.abs(ts - baseTs) <= 120000) {
+                cl.push(item);
+                colocado = true;
+                break;
+              }
+            }
+            if (!colocado) clusters.push([item]);
+          });
+
+          clusters.forEach((cl, cIdx) => {
+            const idsCl = Array.from(new Set(cl.map(x => x._idClean).filter(Boolean)));
+            if (cl.length > 1 && idsCl.length > 1) {
+              const conservar = cl[0];
+              const exceso = cl.slice(1);
+              const montoExceso = exceso.reduce((s, x) => s + Number(x.total || 0), 0);
+              grupos.push({
+                idGrupo: `CLON-${cIdx}-${idsCl.join("_")}`,
+                tipo: "DISTINTO_ID",
+                etiquetaTipo: `Distinto ID (x${cl.length})`,
+                idVentaPrincipal: conservar._idClean,
+                idsInvolucrados: idsCl,
+                clienteNombre: conservar.clienteNombre || "Cliente de Paso",
+                metodoPago: conservar.metodoPago || "-",
+                detalle: conservar.resumenItems || (conservar.items || []).map(i => `${i.cantidad}x ${i.descripcion}`).join(", "),
+                totalUnitario: Number(conservar.total || 0),
+                repeticiones: cl.length,
+                excesoCantidad: exceso.length,
+                montoExceso: montoExceso,
+                conservar: conservar,
+                exceso: exceso
+              });
+            }
+          });
+        }
+      });
+
+      return grupos;
+    }
+
+    function actualizarIndicadoresDuplicados() {
+      const esAdmin = usuarioActual && usuarioActual.rol === "Administrador";
+      gruposDuplicadosDetectados = esAdmin ? detectarGruposDuplicadosVentas() : [];
+
+      const btnTop = document.getElementById("btn-dup-alert");
+      const btnHist = document.getElementById("btn-abrir-verificador-hist");
+      const bannerHist = document.getElementById("banner-duplicados-hist");
+      const textoBanner = document.getElementById("texto-resumen-duplicados-hist");
+
+      const totalGrupos = gruposDuplicadosDetectados.length;
+      const totalExcesoMonto = gruposDuplicadosDetectados.reduce((s, g) => s + Number(g.montoExceso || 0), 0);
+
+      if (btnTop) {
+        if (!esAdmin) {
+          btnTop.style.display = "none";
+        } else {
+          btnTop.style.display = "inline-block";
+          btnTop.innerText = `🔎 Duplicados: ${totalGrupos}`;
+          if (totalGrupos > 0) btnTop.classList.add("has-dups");
+          else btnTop.classList.remove("has-dups");
+        }
+      }
+
+      if (btnHist) {
+        btnHist.innerText = totalGrupos > 0
+          ? `🔎 Verificador de Duplicados (${totalGrupos})`
+          : `🔎 Verificador de Duplicados`;
+      }
+
+      if (bannerHist && textoBanner) {
+        if (esAdmin && totalGrupos > 0) {
+          bannerHist.style.display = "flex";
+          const cntMismo = gruposDuplicadosDetectados.filter(g => g.tipo === "MISMO_ID").length;
+          const cntDistinto = gruposDuplicadosDetectados.filter(g => g.tipo === "DISTINTO_ID").length;
+          textoBanner.innerHTML =
+            `Grupos detectados: <b>${totalGrupos}</b> (${cntMismo} con mismo ID_Venta y ${cntDistinto} con distinto ID_Venta) | ` +
+            `Sobrecarga estimada en stock/caja/crédito: <b style="color:#b91c1c;">S/ ${totalExcesoMonto.toFixed(2)}</b>.`;
+        } else {
+          bannerHist.style.display = "none";
+        }
+      }
+    }
+
+    function abrirModalVerificadorDuplicados() {
+      if (!usuarioActual || usuarioActual.rol !== "Administrador") {
+        return alert("Acceso restringido solo al Administrador.");
+      }
+      actualizarIndicadoresDuplicados();
+      renderTablaDuplicados();
+      document.getElementById("modal-duplicados").style.display = "block";
+    }
+
+    function cerrarModalVerificadorDuplicados() {
+      document.getElementById("modal-duplicados").style.display = "none";
+    }
+
+    function renderTablaDuplicados() {
+      const tbody = document.getElementById("tbody-verificador-dup");
+      const resumenBox = document.getElementById("resumen-verificador-dup");
+      if (!tbody || !resumenBox) return;
+
+      const filtro = document.getElementById("filtro-tipo-dup") ? document.getElementById("filtro-tipo-dup").value : "TODOS";
+      const visibles = gruposDuplicadosDetectados.filter(g => filtro === "TODOS" || g.tipo === filtro);
+
+      const montoTotalExceso = visibles.reduce((s, g) => s + Number(g.montoExceso || 0), 0);
+      resumenBox.innerHTML =
+        `<b>Grupos mostrados:</b> ${visibles.length} &nbsp;|&nbsp; ` +
+        `<b>Copias excedentes a depurar:</b> ${visibles.reduce((s, g) => s + g.excesoCantidad, 0)} &nbsp;|&nbsp; ` +
+        `<b>Monto duplicado a extornar:</b> <span style="color:#dc2626; font-weight:800;">S/ ${montoTotalExceso.toFixed(2)}</span>`;
+
+      tbody.innerHTML = "";
+      if (visibles.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#15803d; font-weight:bold;">✅ No se detectaron ventas duplicadas en este filtro.</td></tr>`;
+        return;
+      }
+
+      visibles.forEach((g, idx) => {
+        const badgeClass = g.tipo === "MISMO_ID" ? "badge-dup-id" : "badge-dup-clone";
+        const idsTxt = g.idsInvolucrados.join("<br>");
+        tbody.innerHTML += `
+          <tr>
+            <td><span class="${badgeClass}">${g.etiquetaTipo}</span></td>
+            <td style="font-size:12px;"><b>${idsTxt}</b><br><small style="color:#6b7280;">Se conserva: ${g.conservar.idVenta} (${g.conservar.hojaOrigen || 'Ventas'})</small></td>
+            <td><b>${g.clienteNombre}</b><br><small>${g.metodoPago}</small></td>
+            <td style="font-size:12px;">${g.detalle || "-"}<br><small>Unitario: S/ ${g.totalUnitario.toFixed(2)}</small></td>
+            <td><b>x${g.repeticiones}</b> <small>(${g.excesoCantidad} exceso)</small></td>
+            <td style="color:#dc2626; font-weight:700;">-S/ ${g.montoExceso.toFixed(2)}</td>
+            <td>
+              <button class="btn btn-danger btn-sm" onclick="depurarGrupoDuplicado('${g.idGrupo.replace(/'/g, "\\'")}')">🧹 Depurar Exceso</button>
+            </td>
+          </tr>`;
+      });
+    }
+
+    async function depurarGrupoDuplicado(idGrupo) {
+      if (!usuarioActual || usuarioActual.rol !== "Administrador") {
+        return alert("Solo el Administrador puede depurar ventas duplicadas.");
+      }
+      const grupo = gruposDuplicadosDetectados.find(g => g.idGrupo === idGrupo);
+      if (!grupo) return;
+
+      const msg =
+        `⚠️ ¿Confirmas depurar el exceso de este grupo duplicado?\n\n` +
+        `• Tipo: ${grupo.etiquetaTipo}\n` +
+        `• IDs: ${grupo.idsInvolucrados.join(", ")}\n` +
+        `• Cliente: ${grupo.clienteNombre}\n` +
+        `• Se conservará 1 registro válido y se anularán/depurarán ${grupo.excesoCantidad} copia(s) excedente(s) por S/ ${grupo.montoExceso.toFixed(2)}.\n` +
+        `• Se restaurará el stock en lotes/kardex y se ajustará crédito/caja según corresponda.`;
+
+      if (!confirm(msg)) return;
+
+      mostrarToastImpresion("⏳ Depurando duplicado y ajustando stock/crédito/caja...", "info", 0);
+
+      // Si tiene distinto ID_Venta, anulamos cada ID excedente individualmente;
+      // si tiene el mismo ID_Venta repetido, enviamos la depuración del exceso de ese ID_Venta.
+      const res = await enviarServidor("depurarDuplicadoVenta", {
+        tipo: grupo.tipo,
+        idVentaConservar: grupo.conservar.idVenta,
+        idsExceso: grupo.tipo === "DISTINTO_ID" ? grupo.exceso.map(x => x.idVenta) : [],
+        excesoCantidad: grupo.excesoCantidad,
+        usuario: usuarioActual.usuario
+      });
+
+      if (res && res.status === "SUCCESS") {
+        mostrarToastImpresion("✅ Duplicado depurado y trazabilidad regularizada.", "success", 3500);
+        await cargarDatosBD(false);
+        renderTablaDuplicados();
+        renderHistorialVentasAdmin();
+      } else {
+        mostrarToastImpresion("❌ No se pudo depurar el duplicado.", "error", 4000);
+        alert("Error al depurar duplicado: " + (res && res.message ? res.message : "Error desconocido"));
+      }
+    }
+
+    async function depurarTodosLosDuplicados() {
+      if (!usuarioActual || usuarioActual.rol !== "Administrador") {
+        return alert("Solo el Administrador puede depurar ventas duplicadas.");
+      }
+      if (gruposDuplicadosDetectados.length === 0) {
+        return alert("No hay grupos duplicados pendientes por depurar.");
+      }
+
+      const totalExceso = gruposDuplicadosDetectados.reduce((s, g) => s + Number(g.montoExceso || 0), 0);
+      if (!confirm(
+        `⚠️ ¿Deseas depurar TODOS los ${gruposDuplicadosDetectados.length} grupo(s) de ventas duplicadas detectados?\n\n` +
+        `Monto total excedente a extornar: S/ ${totalExceso.toFixed(2)}.\n` +
+        `Se conservará 1 copia de cada venta y se restaurará stock, crédito y caja.`
+      )) {
+        return;
+      }
+
+      const btnAll = document.getElementById("btn-depurar-todos-dup");
+      if (btnAll) { btnAll.disabled = true; btnAll.innerText = "⏳ Depurando..."; }
+
+      let okCount = 0;
+      for (const grupo of gruposDuplicadosDetectados) {
+        const res = await enviarServidor("depurarDuplicadoVenta", {
+          tipo: grupo.tipo,
+          idVentaConservar: grupo.conservar.idVenta,
+          idsExceso: grupo.tipo === "DISTINTO_ID" ? grupo.exceso.map(x => x.idVenta) : [],
+          excesoCantidad: grupo.excesoCantidad,
+          usuario: usuarioActual.usuario
+        });
+        if (res && res.status === "SUCCESS") okCount++;
+      }
+
+      if (btnAll) { btnAll.disabled = false; btnAll.innerText = "🧹 Depurar Todo el Exceso Automáticamente"; }
+      mostrarToastImpresion(`✅ Se depuraron ${okCount} grupo(s) duplicados.`, "success", 4000);
+      await cargarDatosBD(false);
+      renderTablaDuplicados();
+      renderHistorialVentasAdmin();
+    }
 
     // --- GESTIÓN DE PREFIJOS TELEFÓNICOS POR CLIENTE (+51 POR DEFECTO) ---
     let prefijosClientesMap = {};
@@ -1569,6 +1954,7 @@
       renderMovimientosInventario();
       renderHistorialVentasAdmin();
       renderUsuariosAdmin();
+      actualizarIndicadoresDuplicados();
     }
 
     async function enviarServidorConTimeout(accion, payload, timeoutMs = 15000) {
@@ -1812,7 +2198,10 @@
       if (sec === 'gastos' && document.getElementById("chk-gasto-ahora").checked) {
         actualizarFechaHoraActualGasto();
       }
-      if (sec === 'historialVentas') renderHistorialVentasAdmin();
+      if (sec === 'historialVentas') {
+        actualizarIndicadoresDuplicados();
+        renderHistorialVentasAdmin();
+      }
       if (sec === 'inventario') renderMovimientosInventario();
     }
 
@@ -3157,11 +3546,20 @@
       const tbody = document.querySelector("#tbl-gastos tbody");
       if (!tbody) return;
       tbody.innerHTML = "";
-      if (gastosLista.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">No hay gastos registrados.</td></tr>`;
+      const vistaSel = document.getElementById("filtro-gastos-vista") ? document.getElementById("filtro-gastos-vista").value : "ACTIVOS_CAJA";
+
+      const listaFiltrada = gastosLista.filter(g => {
+        if (vistaSel === "ACTIVOS_CAJA") {
+          return !g.hojaOrigen || g.hojaOrigen === "Gastos";
+        }
+        return true;
+      });
+
+      if (listaFiltrada.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">No hay gastos activos en caja (los cerrados ya están archivados en G_YYYY_MM).</td></tr>`;
         return;
       }
-      const ordenados = [...gastosLista].sort((a, b) => {
+      const ordenados = [...listaFiltrada].sort((a, b) => {
         const fA = `${a.fecha || ""} ${a.hora || ""}`;
         const fB = `${b.fecha || ""} ${b.hora || ""}`;
         return fB.localeCompare(fA);
