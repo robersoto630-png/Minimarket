@@ -1,244 +1,532 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>POS Minimarket & Bodega Pro</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minimarket POS Pro</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
-    body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #333; }
-    .version-badge { position: fixed; bottom: 5px; right: 10px; background: #007bff; color: white; padding: 4px 10px; font-size: 11px; font-weight: bold; border-radius: 4px; z-index: 9999; }
-    .toast-impresion {
-      position: fixed; top: 15px; left: 50%; transform: translateX(-50%);
-      background: #1e293b; color: #ffffff; padding: 12px 20px; border-radius: 6px;
-      font-weight: bold; font-size: 14px; z-index: 10000; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
-      display: none; text-align: center; max-width: 90%;
+    :root {
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+      --success: #28a745;
+      --danger: #dc3545;
+      --warning: #ffc107;
+      --info: #17a2b8;
+      --purple: #6f42c1;
+      --wa: #25d366;
+      --wa-dark: #128c7e;
+      --bg: #f0f2f5;
+      --card: #ffffff;
+      --border: #dcdfe6;
+      --text: #1f2937;
     }
-    .bday-dock {
-      position: fixed; right: 14px; bottom: 34px; width: 295px; max-width: 88vw;
-      display: flex; flex-direction: column; gap: 8px; z-index: 9500; pointer-events: none;
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    h3, h4 { margin-top: 0; }
+    label { display: block; font-weight: 600; margin: 6px 0 3px 0; font-size: 13px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 14px;
+      background: #fff;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    .btn {
+      background: var(--success);
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); }
+    .btn-info { background: var(--info); }
+    .btn-warning { background: var(--warning); color: #212529; }
+    .btn-danger { background: var(--danger); }
+    .btn-purple { background: var(--purple); }
+    .btn-wa { background: var(--wa); color: #fff; }
+    .btn-wa-dark { background: var(--wa-dark); color: #fff; }
+    .btn-sm { padding: 4px 8px; font-size: 12px; }
+
+    /* LOGIN */
+    #login-view {
+      max-width: 390px;
+      margin: 60px auto;
+      background: var(--card);
+      padding: 25px;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    }
+
+    /* TOPBAR */
+    .topbar {
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #btn-offline-queue.has-pending {
+      background: #dc3545 !important;
+      color: #fff !important;
+      animation: pulseBadge 1.5s infinite;
+    }
+    @keyframes pulseBadge {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* NAVEGACION */
+    .nav-tabs {
+      background: #fff;
+      padding: 8px 14px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-tabs button {
+      background: #e9ecef;
+      color: #333;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-tabs button.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* PANELES Y LAYOUT */
+    .panel { padding: 14px; max-width: 1440px; margin: 0 auto; }
+    .layout-grid {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .flex-1 {
+      flex: 1;
+      min-width: 310px;
+      background: var(--card);
+      padding: 14px;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .flex-2 {
+      flex: 2;
+      min-width: 340px;
+      background: var(--card);
+      padding: 14px;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+
+    /* TABLAS */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+    th, td {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #374151;
+    }
+    tr:hover { background: #f9fafb; }
+
+    /* VENTAS: BUSCADOR, QUICK BUTTONS, CARRITO */
+    .search-wrapper { position: relative; }
+    .search-dropdown {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid var(--primary);
+      border-radius: 0 0 6px 6px;
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 999;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.14);
+    }
+    .search-item {
+      padding: 9px 10px;
+      border-bottom: 1px solid #eee;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .search-item:hover { background: #eef5ff; }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-quick {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      transition: background 0.15s;
+    }
+    .btn-quick:hover { background: #e2e8f0; }
+
+    .btn-cobro-fijo {
+      position: relative;
+      background: #eef2ff;
+      border: 1px solid #a5b4fc;
+      border-radius: 6px;
+      padding: 8px 18px 8px 8px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      color: #1e1b4b;
+    }
+    .btn-cobro-fijo:hover { background: #e0e7ff; }
+    .del-cf {
+      position: absolute;
+      top: 2px;
+      right: 5px;
+      color: #dc3545;
+      font-weight: bold;
+      font-size: 11px;
+    }
+
+    .qty-ctrl { display: flex; align-items: center; gap: 3px; }
+    .qty-btn {
+      width: 24px;
+      height: 24px;
+      border: 1px solid #ccc;
+      background: #f3f4f6;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .qty-input {
+      width: 48px !important;
+      padding: 3px !important;
+      margin: 0 !important;
+      text-align: center;
+    }
+
+    .total-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      padding: 10px;
+      border-radius: 6px;
+      margin-top: 10px;
+    }
+    .lbl-total { font-size: 20px; font-weight: 800; color: #111827; }
+    .lbl-vuelto { font-size: 16px; font-weight: 700; color: var(--success); margin-top: 4px; }
+    .lbl-vuelto.vuelto-falta { color: var(--danger); }
+
+    /* CLIENTES Y WHATSAPP */
+    .acciones-cli { display: flex; flex-wrap: wrap; gap: 4px; }
+    .btn-prefix {
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 2px 5px;
+      font-size: 11px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    /* BADGES KARDEX */
+    .badge-mov {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      color: #fff;
+    }
+    .mov-INGRESO, .mov-DEVOLUCION { background: var(--success); }
+    .mov-SALIDA { background: var(--danger); }
+    .mov-AJUSTE { background: var(--warning); color: #000; }
+
+    /* MODALES */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 2000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background: rgba(0,0,0,0.55);
+      padding: 16px;
+    }
+    .modal-content {
+      background: #fff;
+      margin: 30px auto;
+      padding: 18px;
+      border-radius: 8px;
+      max-width: 560px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.25);
+    }
+    .modal-lg { max-width: 820px; }
+
+    /* TOASTS Y CUMPLEAÑOS */
+    #toast-impresion {
+      display: none;
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-weight: 600;
+      z-index: 3500;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+    #bday-dock {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 3000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 300px;
     }
     .bday-toast {
-      pointer-events: auto; background: #fff8e1; border-left: 5px solid #ff9800;
-      border-top: 1px solid #ffe082; border-right: 1px solid #ffe082; border-bottom: 1px solid #ffe082;
-      border-radius: 6px; padding: 10px 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.18);
-      font-size: 13px; position: relative;
+      position: relative;
+      background: #fff8e1;
+      border: 1px solid #ffb300;
+      border-left: 5px solid #ff6f00;
+      padding: 10px 26px 10px 12px;
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      font-size: 12.5px;
     }
     .bday-toast-close {
-      position: absolute; top: 6px; right: 8px; background: #ff9800; color: #fff;
-      border: none; border-radius: 50%; width: 20px; height: 20px; font-weight: bold;
-      cursor: pointer; line-height: 18px; text-align: center; padding: 0;
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      background: none;
+      border: none;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      color: #856404;
     }
-    .bday-box-clientes {
-      background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%);
-      border: 1px solid #ffc107; border-radius: 6px; padding: 12px; margin-bottom: 14px;
-    }
-    .login-container { max-width: 380px; margin: 80px auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-    .header { display: flex; justify-content: space-between; align-items: center; background: #0056b3; color: white; padding: 10px 20px; flex-wrap: wrap; gap: 8px; }
-    .nav-tabs { display: flex; gap: 4px; background: #e9ecef; padding: 8px; flex-wrap: wrap; }
-    .nav-tabs button { padding: 10px 14px; border: none; background: white; cursor: pointer; font-weight: bold; border-radius: 4px; }
-    .nav-tabs button.active { background: #007bff; color: white; }
-    .panel { padding: 15px; background: white; margin: 10px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
-    .layout-grid { display: flex; gap: 15px; flex-wrap: wrap; }
-    .flex-1 { flex: 1; min-width: 300px; }
-    .flex-2 { flex: 2; min-width: 320px; }
-    input, select, textarea { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; }
-    .btn { padding: 9px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; background: #28a745; margin-top: 5px; }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-sm { padding: 4px 8px; font-size: 12px; margin-top: 2px; margin-bottom: 2px; }
-    .btn-danger { background: #dc3545; }
-    .btn-info { background: #17a2b8; }
-    .btn-warning { background: #ffc107; color: black; }
-    .btn-purple { background: #6f42c1; color: white; }
-    .btn-wa { background: #25D366; color: white; }
-    .btn-wa-dark { background: #128C7E; color: white; }
-    .btn-prefix { background: #e2e8f0; color: #1e293b; border: 1px solid #cbd5e1; padding: 2px 6px; font-size: 11px; border-radius: 4px; cursor: pointer; font-weight: bold; }
-    .btn-excel { background: #1D6F42; color: white; }
-    .btn-camara { background: #6f42c1; color: white; margin-top: 5px; width: 100%; }
-    .btn-refresh { background: #17a2b8; color: white; padding: 4px 10px; font-size: 12px; margin-left: 6px; border-radius: 4px; border: none; cursor: pointer; }
-    .btn-bt { background: #ffc107; color: #000; font-weight: bold; padding: 4px 10px; font-size: 12px; margin-left: 6px; border-radius: 4px; border: none; cursor: pointer; }
-    .btn-gear { background: #343a40; color: white; padding: 6px 10px; font-size: 14px; border-radius: 4px; border: none; cursor: pointer; margin-left: 6px; }
-    .search-results { position: absolute; background: white; border: 1px solid #ccc; width: calc(100% - 20px); max-height: 200px; overflow-y: auto; z-index: 10; display: none; }
-    .search-item { padding: 8px; cursor: pointer; border-bottom: 1px solid #eee; }
-    .search-item:hover { background: #007bff; color: white; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { border: 1px solid #dee2e6; padding: 7px; text-align: left; font-size: 13px; }
-    th { background: #f8f9fa; }
-    .quick-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; margin-top: 10px; }
-    .btn-quick { padding: 10px 6px; background: #e3f2fd; border: 1px solid #90caf9; border-radius: 4px; font-weight: bold; cursor: pointer; text-align: center; font-size: 12px; }
-    .btn-cobro-fijo { padding: 10px 6px; background: #f3e5f5; border: 1px solid #ce93d8; border-radius: 4px; font-weight: bold; cursor: pointer; text-align: center; font-size: 12px; position: relative; }
-    .del-cf { position: absolute; top: 2px; right: 4px; color: #b71c1c; font-weight: bold; font-size: 11px; cursor: pointer; }
-    .qty-ctrl { display: flex; align-items: center; gap: 3px; }
-    .qty-btn { background: #007bff; color: white; border: none; border-radius: 3px; width: 24px; height: 26px; font-weight: bold; cursor: pointer; padding: 0; }
-    .qty-input { width: 52px !important; padding: 3px 4px !important; margin: 0 !important; text-align: center; font-weight: bold; font-size: 13px; }
-    .modal { display: none; position: fixed; z-index: 999; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); overflow-y: auto; }
-    .modal-content { background: white; margin: 4% auto; padding: 20px; width: 92%; max-width: 520px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
-    .modal-lg { max-width: 780px; }
-    .pago-box { background: #ffffff; border: 1px solid #ced4da; padding: 10px; border-radius: 5px; margin-top: 8px; }
-    .vuelto-display { font-size: 16px; font-weight: bold; color: #155724; background: #d4edda; padding: 8px; border-radius: 4px; margin-top: 6px; text-align: center; }
-    .vuelto-falta { color: #721c24; background: #f8d7da; }
-    .cat-row { display: flex; gap: 6px; align-items: center; }
-    .cat-row select { flex: 1; }
-    .acciones-cli { display: flex; flex-wrap: wrap; gap: 4px; }
   </style>
 </head>
 <body>
 
-  <div id="toast-impresion" class="toast-impresion"></div>
-  <div id="bday-dock" class="bday-dock"></div>
-  <div class="version-badge">Versión: v4.1</div>
+  <div id="toast-impresion"></div>
+  <div id="bday-dock"></div>
 
-  <!-- LOGIN -->
-  <div id="login-view" class="login-container">
-    <h2 id="login-brand-title" style="margin-top:0;">POS Login</h2>
-    <label>Monto de Caja Inicial S/ (Apertura)</label>
-    <input type="number" id="caja-inicial" value="100.00" step="0.01">
-    <label>Usuario</label>
-    <input type="text" id="log-user" placeholder="admin, cajero1..." onkeypress="if(event.key==='Enter') iniciarSesion()">
-    <label>Contraseña</label>
-    <input type="password" id="log-pass" placeholder="••••••••" onkeypress="if(event.key==='Enter') iniciarSesion()">
-    <button id="btn-login" class="btn" style="width:100%; margin-top:10px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
+  <!-- VISTA LOGIN -->
+  <div id="login-view">
+    <h3 id="login-brand-title" style="text-align:center; color:var(--primary);">Minimarket POS Pro - Login</h3>
+    <label>Usuario:</label>
+    <input type="text" id="log-user" placeholder="Ej. admin o cajero1" onkeydown="if(event.key==='Enter') iniciarSesion()">
+    <label>Contraseña:</label>
+    <input type="password" id="log-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter') iniciarSesion()">
+    <label>Monto de Caja Inicial S/:</label>
+    <input type="number" id="caja-inicial" value="100.00" step="0.10" onkeydown="if(event.key==='Enter') iniciarSesion()">
+    <button id="btn-login" class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
   </div>
 
-  <!-- APLICACIÓN PRINCIPAL -->
+  <!-- VISTA PRINCIPAL -->
   <div id="app-view" style="display:none;">
-    <div class="header">
-      <h3 id="app-brand-title" style="margin:0;">Minimarket POS Pro</h3>
-      <div style="display:flex; align-items:center; flex-wrap:wrap;">
-        <span id="user-display"></span>
-        <button id="btn-bt-status" class="btn-bt" onclick="vincularImpresoraBluetooth(true)" title="Vincular Ticketera Bluetooth">🖨️ BT: Desconectado</button>
-        <button class="btn-refresh" onclick="cargarDatosBD(true)">🔄 Actualizar</button>
-        <button id="btn-config-sunat" class="btn-gear" style="display:none;" onclick="abrirConfigSunat()" title="Configuración Negocio y SUNAT">⚙️</button>
-        <button class="btn btn-danger" style="margin-left:6px; padding:4px 8px;" onclick="location.reload()">Salir</button>
+    <div class="topbar">
+      <div class="topbar-left">
+        <strong id="app-brand-title" style="font-size:17px;">Minimarket POS Pro</strong>
+        <span id="user-display" style="background:#334155; padding:4px 9px; border-radius:4px; font-size:12px;"></span>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-offline-queue" class="btn btn-info btn-sm" onclick="abrirModalColaOffline()">📡 Pendientes: 0</button>
+        <button id="btn-bt-status" class="btn btn-warning btn-sm" onclick="vincularImpresoraBluetooth(true)">🖨️ BT: Desconectado</button>
+        <button class="btn btn-primary btn-sm" onclick="cargarDatosBD(true)">🔄 Actualizar BD</button>
+        <button id="btn-config-sunat" class="btn btn-purple btn-sm" style="display:none;" onclick="abrirConfigSunat()">⚙️ Admin / SUNAT</button>
+        <button class="btn btn-danger btn-sm" onclick="location.reload()">Salir</button>
       </div>
     </div>
 
-    <div class="nav-tabs" id="menu-nav">
-      <button class="active" onclick="verTab('ventas', this)" id="tab-ventas">F1 Ventas</button>
-      <button onclick="verTab('clientes', this)" id="tab-clientes">F2 Clientes</button>
-      <button onclick="verTab('productos', this)" id="tab-prod">F3 Productos</button>
-      <button onclick="verTab('inventario', this)" id="tab-inv">F4 Inventario</button>
-      <button onclick="verTab('gastos', this)" id="tab-gastos">F5 Gastos</button>
-      <button onclick="verTab('corte', this)" id="tab-corte">Cortes / Caja</button>
+    <div class="nav-tabs">
+      <button class="active" onclick="verTab('ventas', this)">🛒 Punto de Venta</button>
+      <button onclick="verTab('clientes', this)">👥 Clientes y Créditos</button>
+      <button id="tab-prod" onclick="verTab('productos', this)">📦 Productos</button>
+      <button id="tab-inv" onclick="verTab('inventario', this)">📋 Inventario / Kardex</button>
+      <button id="tab-gastos" onclick="verTab('gastos', this)">💸 Gastos</button>
+      <button id="tab-hist-ventas" style="display:none;" onclick="verTab('historialVentas', this)">🧾 Historial Ventas</button>
+      <button onclick="verTab('corte', this)">💰 Corte de Caja (X / Z)</button>
     </div>
 
-    <!-- F1 VENTAS -->
+    <!-- SECCIÓN 1: PUNTO DE VENTA -->
     <div id="sec-ventas" class="panel">
       <div class="layout-grid">
-        <div class="flex-2" style="position:relative;">
-          <h4>Buscador / Lector de Código de Barras (PC o Celular)</h4>
-          <input type="text" id="txt-buscar" placeholder="Escanee con pistola o escriba producto..." oninput="filtrarProductos(this.value)" onkeypress="detectarEscaner(event)">
-          <div id="search-box" class="search-results"></div>
-
-          <button class="btn btn-camara" onclick="abrirCamaraEscaner()">📱 Activar Cámara del Celular para Escanear</button>
-          <div id="reader" style="width:100%; max-width:400px; display:none; margin-top:10px;"></div>
-
-          <div style="background:#e9ecef; padding:8px; border-radius:4px; margin-top:10px;">
-            <label style="font-size:13px; cursor:pointer; font-weight:bold;">
-              <input type="checkbox" id="chk-precio-mayor" onchange="recalcularPreciosCarrito(); renderCarrito();" style="width:auto;"> Aplicar Precio por Mayor
-            </label>
+        <!-- COLUMNA IZQUIERDA: BÚSQUEDA Y ACCESOS RÁPIDOS -->
+        <div class="flex-1">
+          <h4>🔍 Buscar o Escanear Producto</h4>
+          <div style="display:flex; gap:6px; margin-bottom:6px;">
+            <div class="search-wrapper" style="flex:1;">
+              <input type="text" id="txt-buscar" placeholder="Escanee código de barras o escriba nombre..." oninput="filtrarProductos(this.value)" onkeydown="detectarEscaner(event)" style="margin:0;">
+              <div id="search-box" class="search-dropdown"></div>
+            </div>
+            <button class="btn btn-info" onclick="abrirCamaraEscaner()" title="Escanear con cámara">📷</button>
           </div>
+          <div id="reader" style="display:none; width:100%; margin-bottom:8px;"></div>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px;">
-            <h4 style="margin:0;">Cobros Fijos / Servicios (Sin Inventario)</h4>
-            <button type="button" class="btn btn-purple btn-sm" onclick="agregarCobroFijo()">+ Cobro Fijo</button>
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:8px 0;">
+            <input type="checkbox" id="chk-precio-mayor" style="width:auto; margin:0;" onchange="recalcularPreciosCarrito(); renderCarrito();">
+            <span>Aplicar Precio al Por Mayor</span>
+          </label>
+
+          <hr style="margin:10px 0;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h4 style="margin:0;">⚡ Cobros Fijos / Servicios</h4>
+            <button class="btn btn-primary btn-sm" onclick="agregarCobroFijo()">+ Cobro Fijo</button>
           </div>
-          <div id="cobros-fijos-list" class="quick-buttons"></div>
+          <div id="cobros-fijos-list" class="quick-grid"></div>
 
-          <h4>Productos Más Vendidos (Top Sellers)</h4>
-          <div id="top-products" class="quick-buttons"></div>
+          <hr style="margin:12px 0;">
+          <h4>🔥 Más Vendidos</h4>
+          <div id="top-products" class="quick-grid"></div>
         </div>
 
-        <div class="flex-1" style="background:#f8f9fa; padding:12px; border-radius:6px; border:1px solid #ddd;">
-          <h4>Carrito de Compras</h4>
-
-          <div style="background:#e3f2fd; padding:8px; border-radius:5px; border:1px solid #90caf9; margin-bottom:8px;">
-            <label style="font-weight:bold; font-size:12px; color:#0d47a1;">👤 Cliente de la Venta:</label>
-            <select id="sel-cliente-venta" onchange="alCambiarClienteVenta()" style="margin:3px 0 0 0; font-weight:bold;"></select>
-            <div id="lbl-cliente-info-venta" style="font-size:11px; color:#1565c0; margin-top:3px;"></div>
-          </div>
-
-          <table id="tbl-cart">
-            <thead><tr><th>Producto</th><th>Cantidad</th><th>Total</th><th>X</th></tr></thead>
-            <tbody></tbody>
-          </table>
-          <h2 id="lbl-total" style="color:#0056b3; margin-bottom:8px;">Total: S/ 0.00</h2>
-
-          <label>Método de Pago:</label>
-          <select id="pay-mode" onchange="toggleClienteCredito(this.value)">
-            <option value="Efectivo">Efectivo</option>
-            <option value="Yape">Yape</option>
-            <option value="Plin">Plin</option>
-            <option value="Tarjeta">Tarjeta (Otras Formas)</option>
-            <option value="Crédito">Crédito / Fiado</option>
-          </select>
-
-          <div id="box-pago-vuelto" class="pago-box">
-            <label style="font-weight:bold; font-size:13px;">Monto con el que paga (S/):</label>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <input type="number" id="monto-pagado" step="0.10" min="0" placeholder="0.00" oninput="calcularVuelto()" style="margin:0; font-size:15px; font-weight:bold;">
-              <button type="button" class="btn btn-warning" onclick="establecerPagoExacto()" style="margin:0; white-space:nowrap; padding:8px 10px;">💵 Pago Exacto</button>
+        <!-- COLUMNA DERECHA: CARRITO Y COBRO -->
+        <div class="flex-2">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <h4 style="margin:0;">🧾 Ticket de Venta Actual</h4>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-info btn-sm" onclick="imprimirUltimoComprobante()">🖨️ Reimprimir Último</button>
+              <button class="btn btn-danger btn-sm" onclick="carrito=[]; renderCarrito();">Vaciar</button>
             </div>
-            <div id="lbl-vuelto" class="vuelto-display">Vuelto: S/ 0.00</div>
           </div>
 
-          <button id="btn-cobrar" class="btn" style="width:100%; margin-top:10px; background:#007bff;" onclick="procesarPago()">Cobrar Venta</button>
-          <button class="btn btn-info" style="width:100%; margin-top:5px;" onclick="imprimirUltimoComprobante()">🖨️ Imprimir Última Boleta / Factura</button>
+          <div style="background:#f8fafc; padding:8px; border-radius:6px; border:1px solid #e2e8f0; margin-top:8px;">
+            <label style="margin-top:0;">Cliente de la Venta:</label>
+            <select id="sel-cliente-venta" onchange="alCambiarClienteVenta()" style="margin-bottom:3px;"></select>
+            <small id="lbl-cliente-info-venta" style="color:#475569; display:block;"></small>
+          </div>
+
+          <div style="max-height:310px; overflow-y:auto;">
+            <table id="tbl-cart">
+              <thead>
+                <tr>
+                  <th>Producto / Servicio</th>
+                  <th style="width:125px;">Cantidad</th>
+                  <th style="width:90px;">Subtotal</th>
+                  <th style="width:45px;"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="total-box">
+            <div class="lbl-total" id="lbl-total">Total: S/ 0.00</div>
+            <div class="lbl-vuelto" id="lbl-vuelto">Vuelto: S/ 0.00</div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+              <div style="flex:1; min-width:150px;">
+                <label>Método de Pago:</label>
+                <select id="pay-mode" onchange="toggleClienteCredito(this.value)">
+                  <option value="Efectivo">Efectivo</option>
+                  <option value="Yape">Yape</option>
+                  <option value="Plin">Plin</option>
+                  <option value="Transferencia">Transferencia</option>
+                  <option value="Tarjeta">Tarjeta</option>
+                  <option value="Crédito">Crédito / Fiado</option>
+                </select>
+              </div>
+              <div style="flex:1; min-width:150px;">
+                <label>Monto Recibido S/:</label>
+                <div style="display:flex; gap:5px;">
+                  <input type="number" id="monto-pagado" step="0.10" placeholder="Exacto" oninput="calcularVuelto()" style="margin:0;">
+                  <button type="button" class="btn btn-info btn-sm" onclick="establecerPagoExacto()">Exacto</button>
+                </div>
+              </div>
+            </div>
+
+            <button id="btn-cobrar" class="btn" style="width:100%; margin-top:10px; padding:12px; font-size:15px;" onclick="procesarPago()">Cobrar Venta</button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- F2 CLIENTES -->
+    <!-- SECCIÓN 2: CLIENTES Y CRÉDITOS -->
     <div id="sec-clientes" class="panel" style="display:none;">
-      <div id="box-cumpleanos-clientes" class="bday-box-clientes" style="display:none;">
-        <h4 style="margin:0 0 8px 0; color:#e65100;">🎂 Cumpleaños de Clientes (Hoy y Próximos 7 días)</h4>
+      <div id="box-cumpleanos-clientes" style="display:none; background:#fff8e1; border:1px solid #ffb300; padding:10px; border-radius:6px; margin-bottom:12px;">
+        <h4 style="margin:0 0 6px 0; color:#e65100;">🎂 Próximos Cumpleaños de Clientes (7 días)</h4>
         <div id="lista-cumpleanos-clientes"></div>
       </div>
 
       <div class="layout-grid">
         <div class="flex-1" id="box-add-client">
-          <h4>Registrar Nuevo Cliente</h4>
-          <label>Nombre completo:</label>
-          <input type="text" id="cli-nom" placeholder="Nombre completo">
+          <h4>➕ Registrar Nuevo Cliente</h4>
+          <label>Nombre Completo:</label>
+          <input type="text" id="cli-nom" placeholder="Ej. Juan Pérez">
           <label>DNI / RUC:</label>
-          <input type="text" id="cli-dni" placeholder="DNI / RUC">
-          <label>Prefijo País + Teléfono (WhatsApp):</label>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <input type="text" id="cli-prefijo" value="+51" list="lista-prefijos-pais" style="width:95px; font-weight:bold; text-align:center;" title="Código de país (Por defecto +51)">
-            <datalist id="lista-prefijos-pais">
-              <option value="+51">Perú (+51)</option>
-              <option value="+54">Argentina (+54)</option>
-              <option value="+591">Bolivia (+591)</option>
-              <option value="+55">Brasil (+55)</option>
-              <option value="+56">Chile (+56)</option>
-              <option value="+57">Colombia (+57)</option>
-              <option value="+593">Ecuador (+593)</option>
-              <option value="+34">España (+34)</option>
-              <option value="+1">EE.UU./Canadá (+1)</option>
-              <option value="+52">México (+52)</option>
-              <option value="+58">Venezuela (+58)</option>
-            </datalist>
-            <input type="text" id="cli-tel" placeholder="987654321" style="flex:1;">
+          <input type="text" id="cli-dni" placeholder="Ej. 12345678">
+          <label>Teléfono WhatsApp:</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="cli-prefijo" value="+51" style="width:72px; text-align:center;" title="Código de país">
+            <input type="text" id="cli-tel" placeholder="Ej. 987654321" style="flex:1;">
           </div>
           <label>Fecha de Cumpleaños:</label>
           <input type="date" id="cli-cumple">
           <label>Límite de Crédito S/:</label>
-          <input type="number" id="cli-lim" placeholder="Límite de Crédito S/">
-          <button class="btn" onclick="guardarCliente()">Guardar Cliente</button>
+          <input type="number" id="cli-lim" value="100" step="10">
+          <button class="btn" style="width:100%;" onclick="guardarCliente()">Guardar Cliente</button>
         </div>
+
         <div class="flex-2" style="overflow-x:auto;">
-          <h4>Clientes, Compras del Mes y Saldo Deudor</h4>
+          <h4>📋 Directorio de Clientes y Estado de Cuenta</h4>
           <table id="tbl-clientes">
             <thead>
               <tr>
-                <th>Cliente / DNI</th>
-                <th>WhatsApp / País</th>
+                <th>Cliente</th>
+                <th>WhatsApp</th>
                 <th>Cumpleaños</th>
                 <th>Compras Mes</th>
-                <th>Límite</th>
-                <th>Deuda</th>
-                <th>Acciones y WhatsApp</th>
+                <th>Límite Créd.</th>
+                <th>Deuda Actual</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -247,130 +535,195 @@
       </div>
     </div>
 
-    <!-- F3 PRODUCTOS -->
+    <!-- SECCIÓN 3: PRODUCTOS -->
     <div id="sec-productos" class="panel" style="display:none;">
       <div class="layout-grid">
-        <div class="flex-1" id="box-add-prod">
-          <h4>Nuevo Producto / Lote</h4>
+        <div class="flex-1">
+          <h4>➕ Registrar Producto o Nuevo Lote</h4>
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; background:#eef5ff; padding:6px; border-radius:4px;">
+            <input type="checkbox" id="chk-id-existente" style="width:auto; margin:0;" onchange="toggleIdExistente(this.checked)">
+            <span>Agregar lote/vencimiento a un ID existente</span>
+          </label>
 
-          <div style="background:#e9ecef; padding:8px; border-radius:4px; margin-bottom:8px;">
-            <label style="font-size:12px; cursor:pointer;">
-              <input type="checkbox" id="chk-id-existente" onchange="toggleIdExistente(this.checked)" style="width:auto;"> ID_Codigo Existente (Mismo producto / Otro código barra)
-            </label>
-          </div>
+          <label>ID Producto:</label>
+          <input type="text" id="p-id" readonly style="background:#e9ecef;">
 
-          <label>ID_Codigo:</label>
-          <input type="text" id="p-id" readonly style="background:#e9ecef;" placeholder="Autogenerado...">
+          <label>Código de Barras (o Alias):</label>
+          <input type="text" id="p-barras" placeholder="Escanee o escriba código...">
 
           <div id="campos-nuevo-prod">
-            <label>Descripción:</label>
-            <input type="text" id="p-desc" placeholder="Nombre del producto">
+            <label>Descripción del Producto:</label>
+            <input type="text" id="p-desc" placeholder="Ej. Leche Gloria Azul 400g">
 
-            <label>A_Granel:</label>
-            <select id="p-agranel">
-              <option value="NO">NO</option>
-              <option value="SI">SI</option>
-            </select>
+            <div style="display:flex; gap:8px;">
+              <div style="flex:1;">
+                <label>¿A Granel?:</label>
+                <select id="p-agranel">
+                  <option value="NO">NO</option>
+                  <option value="SI">SI</option>
+                </select>
+              </div>
+              <div style="flex:1;">
+                <label>Unidad Medida:</label>
+                <input type="text" id="p-unidad" value="unidad">
+              </div>
+              <div style="flex:1;">
+                <label>Unid/Empaque:</label>
+                <input type="number" id="p-empaque" value="1">
+              </div>
+            </div>
 
-            <label>Unidad_Medida:</label>
-            <select id="p-unidad">
-              <option value="unidad">unidad</option>
-              <option value="kg">kg</option>
-              <option value="litro">litro</option>
-              <option value="paquete">paquete</option>
-              <option value="caja">caja</option>
-            </select>
+            <div style="display:flex; gap:8px;">
+              <div style="flex:1;">
+                <label>Costo Unidad S/:</label>
+                <input type="number" id="p-costo" step="0.01" value="0">
+              </div>
+              <div style="flex:1;">
+                <label>Costo Mayor S/:</label>
+                <input type="number" id="p-costomayor" step="0.01" value="0">
+              </div>
+            </div>
 
-            <label>Unidades_Empaque:</label>
-            <input type="number" id="p-empaque" value="1">
+            <div style="display:flex; gap:8px;">
+              <div style="flex:1;">
+                <label>Precio Venta S/:</label>
+                <input type="number" id="p-precio" step="0.01" value="0">
+              </div>
+              <div style="flex:1;">
+                <label>Precio Mayor S/:</label>
+                <input type="number" id="p-preciomayor" step="0.01" value="0">
+              </div>
+            </div>
 
-            <label>Costo Unidad S/:</label>
-            <input type="number" id="p-costo" step="0.01" placeholder="0.00">
+            <div style="display:flex; gap:8px; align-items:flex-end;">
+              <div style="flex:2;">
+                <label>Categoría:</label>
+                <select id="p-cat"></select>
+              </div>
+              <div style="flex:1; margin-bottom:8px;">
+                <button type="button" class="btn btn-info" style="width:100%;" onclick="crearNuevaCategoria()">+ Categoría</button>
+              </div>
+            </div>
 
-            <label>Costo Mayor S/:</label>
-            <input type="number" id="p-costomayor" step="0.01" placeholder="0.00">
-
-            <label>Precio Venta S/:</label>
-            <input type="number" id="p-precio" step="0.01" placeholder="0.00">
-
-            <label>Precio Mayor S/ (Columna M):</label>
-            <input type="number" id="p-preciomayor" step="0.01" placeholder="0.00">
-
-            <label>Stock Minimo:</label>
+            <label>Stock Mínimo Alerta:</label>
             <input type="number" id="p-minimo" value="5">
+          </div>
 
-            <label>Categoría:</label>
-            <div class="cat-row">
-              <select id="p-cat"></select>
-              <button type="button" class="btn btn-info" onclick="crearNuevaCategoria()" style="margin:0; white-space:nowrap; padding:8px 10px;" title="Agregar nueva categoría">+ Nueva</button>
+          <div style="display:flex; gap:8px;">
+            <div style="flex:1;">
+              <label>Stock Inicial Lote:</label>
+              <input type="number" id="p-stock" value="10" step="any">
+            </div>
+            <div style="flex:1;">
+              <label>Fecha Vencimiento:</label>
+              <input type="date" id="p-venc">
             </div>
           </div>
 
-          <label>Codigo_Barras:</label>
-          <input type="text" id="p-barras" placeholder="Ej. 7750123456789">
+          <button class="btn" style="width:100%;" onclick="guardarProducto()">Guardar Producto / Lote</button>
 
-          <label>Stock Actual (Lote):</label>
-          <input type="number" id="p-stock" value="10">
-
-          <label>Fecha de Vencimiento (yyyy-mm-dd) [Opcional]:</label>
-          <input type="date" id="p-venc">
-
-          <button class="btn" onclick="guardarProducto()">Guardar Producto / Lote</button>
-
-          <hr style="margin:15px 0;">
-          <h4>Carga Masiva de Productos</h4>
-          <button class="btn btn-excel" style="width:100%; margin-bottom:5px;" onclick="descargarPlantillaExcel()">1. Descargar Plantilla</button>
-          <input type="file" id="file-excel" accept=".xlsx, .xls" style="margin-bottom:5px;">
-          <button id="btn-subir-masivo" class="btn btn-warning" style="width:100%; color:black;" onclick="procesarExcelMasivo()">2. Subir Archivo Masivo</button>
+          <hr style="margin:14px 0;">
+          <h4>📥 Carga Masiva por Excel</h4>
+          <button class="btn btn-info btn-sm" style="width:100%; margin-bottom:6px;" onclick="descargarPlantillaExcel()">1. Descargar Plantilla Excel</button>
+          <input type="file" id="file-excel" accept=".xlsx,.xls">
+          <button id="btn-subir-masivo" class="btn btn-purple" style="width:100%;" onclick="procesarExcelMasivo()">2. Subir Archivo Masivo</button>
         </div>
 
-        <div class="flex-2">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:5px;">
-            <h4>Catálogo Registrado</h4>
-            <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-              <select id="filtro-categoria" onchange="renderProductos()" style="padding:5px; margin:0; width:170px;">
-                <option value="TODAS" selected>Todas las categorías</option>
-              </select>
-              <button class="btn btn-excel" onclick="descargarExcelProductos()">Descargar Stock (.xlsx)</button>
+        <div class="flex-2" style="overflow-x:auto;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h4 style="margin:0;">📦 Catálogo de Productos</h4>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <select id="filtro-categoria" onchange="renderProductos()" style="width:180px; margin:0; padding:5px;"></select>
+              <button class="btn btn-info btn-sm" onclick="descargarExcelProductos()">📤 Exportar Stock</button>
             </div>
           </div>
           <table id="tbl-productos">
-            <thead><tr><th>ID</th><th>Descripción</th><th>Categoría</th><th>Precio Reg.</th><th>Stock</th></tr></thead>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Descripción</th>
+                <th>Categoría</th>
+                <th>Precio Venta</th>
+                <th>Stock Total</th>
+              </tr>
+            </thead>
             <tbody></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <!-- F4 INVENTARIO -->
+    <!-- SECCIÓN 4: INVENTARIO / KARDEX -->
     <div id="sec-inventario" class="panel" style="display:none;">
-      <h4>Control de Mermas y Bajas de Stock</h4>
-      <div style="max-width:450px;" id="box-merma">
-        <label>Buscar Producto para Merma:</label>
-        <input type="text" id="txt-buscar-merma" placeholder="Escriba para filtrar..." oninput="filtrarMerma(this.value)">
-        <select id="sel-merma-prod" size="5" style="margin-top:5px; height:120px; width:100%;"></select>
+      <div class="layout-grid">
+        <div class="flex-1">
+          <h4>🔄 Registrar Movimiento de Stock</h4>
+          <label>Filtrar Lote / Producto:</label>
+          <input type="text" placeholder="Buscar por nombre o ID..." oninput="filtrarMerma(this.value)">
 
-        <input type="hidden" id="merma-id-seleccionado">
-        <input type="hidden" id="merma-venc-seleccionado">
-        <div id="lbl-prod-elegido" style="font-weight:bold; color:#0056b3; margin:8px 0;">Seleccionado: Ninguno</div>
+          <label>Seleccionar Lote:</label>
+          <select id="sel-merma-prod" size="5" style="height:115px;"></select>
+          <input type="hidden" id="merma-id-seleccionado">
+          <input type="hidden" id="merma-venc-seleccionado">
+          <small id="lbl-prod-elegido" style="color:var(--primary); font-weight:bold; display:block; margin-bottom:6px;"></small>
 
-        <label>Cantidad a dar de baja:</label>
-        <input type="number" id="cant-merma" value="1" step="0.01">
-        <button class="btn btn-warning" onclick="registrarMerma()">Registrar Merma / Baja</button>
+          <label>Tipo de Movimiento:</label>
+          <select id="tipo-mov-inv">
+            <option value="INGRESO">INGRESO (Sumar Stock / Compra)</option>
+            <option value="SALIDA">SALIDA (Merma / Vencido / Consumo)</option>
+            <option value="AJUSTE">AJUSTE (Establecer Stock Exacto)</option>
+          </select>
+
+          <label>Cantidad:</label>
+          <input type="number" id="cant-merma" value="1" step="any" min="0">
+
+          <label>Motivo / Observación:</label>
+          <input type="text" id="motivo-mov-inv" placeholder="Ej. Compra proveedor, producto vencido, conteo físico...">
+
+          <button class="btn btn-primary" style="width:100%;" onclick="registrarMovimientoInventarioWeb()">Registrar Movimiento</button>
+        </div>
+
+        <div class="flex-2" style="overflow-x:auto;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <h4 style="margin:0;">📑 Historial de Movimientos (Kardex)</h4>
+            <div style="display:flex; gap:6px;">
+              <select id="filtro-tipo-mov" onchange="renderMovimientosInventario()" style="width:140px; margin:0; padding:5px;">
+                <option value="TODOS">Todos los tipos</option>
+                <option value="INGRESO">INGRESO</option>
+                <option value="SALIDA">SALIDA</option>
+                <option value="AJUSTE">AJUSTE</option>
+                <option value="DEVOLUCION">DEVOLUCION</option>
+              </select>
+              <input type="text" id="filtro-txt-mov" placeholder="Buscar producto o motivo..." oninput="renderMovimientosInventario()" style="width:190px; margin:0; padding:5px;">
+            </div>
+          </div>
+          <table id="tbl-mov-inv">
+            <thead>
+              <tr>
+                <th>Fecha/Hora</th>
+                <th>Tipo</th>
+                <th>Producto</th>
+                <th>Vencimiento</th>
+                <th>Cant.</th>
+                <th>Motivo</th>
+                <th>Usuario</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
-    <!-- F5 CONTROL DE GASTOS -->
+    <!-- SECCIÓN 5: GASTOS -->
     <div id="sec-gastos" class="panel" style="display:none;">
       <div class="layout-grid">
         <div class="flex-1" id="box-add-gasto">
-          <h4>Registrar Gasto Operativo</h4>
-
-          <div style="background:#e9ecef; padding:8px; border-radius:4px; margin-bottom:6px;">
-            <label style="font-size:13px; cursor:pointer; font-weight:bold;">
-              <input type="checkbox" id="chk-gasto-ahora" checked onchange="toggleFechaHoraGasto(this.checked)" style="width:auto;"> Usar fecha y hora actual
-            </label>
-          </div>
+          <h4>💸 Registrar Nuevo Gasto</h4>
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin-bottom:6px;">
+            <input type="checkbox" id="chk-gasto-ahora" checked style="width:auto; margin:0;" onchange="toggleFechaHoraGasto(this.checked)">
+            <span>Usar fecha y hora actual automáticamente</span>
+          </label>
 
           <div style="display:flex; gap:8px;">
             <div style="flex:1;">
@@ -387,26 +740,25 @@
           <select id="gasto-cat">
             <option value="Mercadería / Proveedores">Mercadería / Proveedores</option>
             <option value="Servicios (Luz, Agua, Internet)">Servicios (Luz, Agua, Internet)</option>
-            <option value="Alquiler Local">Alquiler Local</option>
+            <option value="Alquiler">Alquiler</option>
             <option value="Personal / Sueldos">Personal / Sueldos</option>
-            <option value="Limpieza y Mantenimiento">Limpieza y Mantenimiento</option>
-            <option value="Movilidad / Flete">Movilidad / Flete</option>
-            <option value="Impuestos / SUNAT">Impuestos / SUNAT</option>
+            <option value="Transporte / Movilidad">Transporte / Movilidad</option>
+            <option value="Limpieza / Mantenimiento">Limpieza / Mantenimiento</option>
             <option value="Otros">Otros</option>
           </select>
 
-          <label>Descripción:</label>
-          <input type="text" id="gasto-desc" placeholder="Ej. Compra de bolsas, pago luz...">
+          <label>Descripción del Gasto:</label>
+          <input type="text" id="gasto-desc" placeholder="Ej. Pago recibo de luz o compra bolsas">
 
           <label>Importe S/:</label>
-          <input type="number" id="gasto-importe" step="0.01" min="0" placeholder="0.00">
+          <input type="number" id="gasto-importe" step="0.10" placeholder="0.00">
 
           <label>Método de Pago:</label>
           <select id="gasto-metodo">
-            <option value="Efectivo">Efectivo (Descuenta de Caja Física)</option>
+            <option value="Efectivo">Efectivo (Descuenta de Caja)</option>
             <option value="Yape">Yape</option>
             <option value="Plin">Plin</option>
-            <option value="Transferencia / Tarjeta">Transferencia / Tarjeta</option>
+            <option value="Transferencia">Transferencia</option>
           </select>
 
           <label>Número de Comprobante (Boleta/Factura/Recibo):</label>
@@ -418,7 +770,7 @@
           <button class="btn btn-danger" style="width:100%;" onclick="guardarGasto()">Guardar Gasto</button>
         </div>
 
-        <div class="flex-2">
+        <div class="flex-2" style="overflow-x:auto;">
           <h4>Historial de Gastos Registrados</h4>
           <table id="tbl-gastos">
             <thead>
@@ -438,7 +790,37 @@
       </div>
     </div>
 
-    <!-- CORTE Z / X -->
+    <!-- SECCIÓN 6: HISTORIAL DE VENTAS (ADMIN) -->
+    <div id="sec-historialVentas" class="panel" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h4 style="margin:0;">🧾 Registro General de Ventas (Reimpresión y Anulación con Trazabilidad)</h4>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <input type="date" id="filtro-ventas-fecha" onchange="renderHistorialVentasAdmin()" style="width:155px; margin:0; padding:5px;">
+          <input type="text" id="filtro-ventas-txt" placeholder="Buscar ID, cliente, cajero..." oninput="renderHistorialVentasAdmin()" style="width:210px; margin:0; padding:5px;">
+          <button class="btn btn-info btn-sm" onclick="document.getElementById('filtro-ventas-fecha').value=''; document.getElementById('filtro-ventas-txt').value=''; renderHistorialVentasAdmin();">Limpiar Filtros</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table id="tbl-historial-ventas">
+          <thead>
+            <tr>
+              <th>ID Venta</th>
+              <th>Fecha / Hora</th>
+              <th>Cliente</th>
+              <th>Detalle Productos</th>
+              <th>Total</th>
+              <th>Método</th>
+              <th>Cajero</th>
+              <th>Origen</th>
+              <th>Acciones Admin</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SECCIÓN 7: CORTE Z / X -->
     <div id="sec-corte" class="panel" style="display:none;">
       <div class="layout-grid">
         <div class="flex-1" id="box-corte-admin">
@@ -447,8 +829,15 @@
           <input type="number" id="corte-inicial" readonly style="background:#e9ecef;">
           <label>Efectivo Físico Declarado en Caja S/:</label>
           <input type="number" id="corte-efectivo" placeholder="Ej. 450.00">
+
+          <div id="box-corte-fecha-admin" style="display:none; background:#fff3cd; border:1px solid #ffeeba; padding:8px; border-radius:4px; margin-top:8px;">
+            <label style="font-weight:bold; font-size:12px; color:#856404;">📅 Fecha específica para Corte Z (Admin - Opcional):</label>
+            <input type="date" id="corte-fecha-especifica" style="margin-bottom:2px;">
+            <small style="color:#856404; display:block;">Si se deja vacío, realiza el Corte Z de todas las ventas pendientes actuales en caja.</small>
+          </div>
+
           <p style="font-size:12px; color:#555; margin:6px 0;">
-            * El cuadre de efectivo descuenta automáticamente los gastos pagados en <b>Efectivo</b>.
+            * El cuadre de efectivo descuenta automáticamente los gastos pagados en <b>Efectivo</b> y excluye ventas anuladas.
           </p>
 
           <div style="display:flex; gap:10px; margin-top:10px;">
@@ -456,13 +845,58 @@
             <button class="btn btn-danger" style="flex:1;" onclick="ejecutarCorte('CORTE_Z')">Ejecutar Corte Z (Día)</button>
           </div>
         </div>
-        <div class="flex-2">
+        <div class="flex-2" style="overflow-x:auto;">
           <h4>Historial de Cortes (X y Z)</h4>
           <table id="tbl-cortes">
-            <thead><tr><th>ID</th><th>Tipo</th><th>Fecha</th><th>Cajero</th><th>Efectivo</th><th>Gastos Ef.</th><th>Yape</th><th>Plin</th><th>Dif.</th></tr></thead>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Tipo</th>
+                <th>Fecha</th>
+                <th>Cajero</th>
+                <th>Efectivo</th>
+                <th>Gastos Ef.</th>
+                <th>Yape</th>
+                <th>Plin</th>
+                <th>Dif.</th>
+                <th id="th-corte-accion" style="display:none;">Admin</th>
+              </tr>
+            </thead>
             <tbody></tbody>
           </table>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL COLA DE VENTAS OFFLINE / BAJA SEÑAL -->
+  <div id="modal-offline" class="modal">
+    <div class="modal-content modal-lg">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">📡 Ventas en Caché (Pendientes de Regularizar)</h3>
+        <button class="btn btn-danger btn-sm" onclick="cerrarModalColaOffline()">Cerrar X</button>
+      </div>
+      <p style="font-size:13px; color:#555;">
+        Cuando la señal de internet es débil o se interrumpe, las ventas se guardan de forma segura en este dispositivo con un código único anti-duplicados.
+      </p>
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <button id="btn-sincronizar-todo" class="btn" onclick="sincronizarColaOffline(true)">🔄 Sincronizar Pendientes Ahora</button>
+      </div>
+      <div style="max-height:320px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID Transacción</th>
+              <th>Fecha / Hora</th>
+              <th>Cliente</th>
+              <th>Total</th>
+              <th>Método</th>
+              <th>Estado / Error</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-cola-offline"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -498,28 +932,81 @@
     </div>
   </div>
 
-  <!-- MODAL CONFIGURACION NEGOCIO Y SUNAT -->
+  <!-- MODAL CONFIGURACION NEGOCIO, USUARIOS Y SUNAT -->
   <div id="modal-sunat" class="modal">
-    <div class="modal-content">
-      <h3>⚙️ Configuración del Negocio y SUNAT</h3>
-      <label>Nombre del Negocio (Web y Comprobantes):</label>
-      <input type="text" id="sunat-nombre" placeholder="Ej. Minimarket POS Pro">
-      <label>Nombre por defecto para Cliente de Paso:</label>
-      <input type="text" id="sunat-cliente-paso" placeholder="Ej. Cliente de Paso o Público General">
-      <label>RUC de la Empresa:</label>
-      <input type="text" id="sunat-ruc" placeholder="Ej. 20123456789">
-      <label>Dirección del Local (Impresión):</label>
-      <input type="text" id="sunat-direccion" placeholder="Ej. Av. Principal 123 - Lima">
-      <hr style="margin:12px 0;">
-      <label>Usuario Secundario SOL:</label>
-      <input type="text" id="sunat-user" placeholder="USUARIO01">
-      <label>Clave SOL:</label>
-      <input type="password" id="sunat-pass" placeholder="••••••••">
-      <label>Token / API Key (Proveedor OSE/PSE):</label>
-      <input type="text" id="sunat-token" placeholder="Token API...">
-      <div style="display:flex; gap:10px; margin-top:15px;">
-        <button class="btn" style="flex:1;" onclick="guardarConfigSunat()">Guardar Configuración</button>
-        <button class="btn btn-danger" style="flex:1;" onclick="cerrarConfigSunat()">Cancelar</button>
+    <div class="modal-content modal-lg">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">⚙️ Administración del Sistema, Usuarios y SUNAT</h3>
+        <button class="btn btn-danger btn-sm" onclick="cerrarConfigSunat()">Cerrar X</button>
+      </div>
+
+      <div style="display:flex; gap:8px; margin:12px 0; border-bottom:1px solid #ddd; padding-bottom:8px;">
+        <button class="btn btn-info btn-sm" onclick="cambiarSubTabAdmin('negocio')">🏢 Negocio y SUNAT</button>
+        <button class="btn btn-purple btn-sm" onclick="cambiarSubTabAdmin('usuarios')">👥 Gestión de Usuarios</button>
+      </div>
+
+      <!-- SUBTAB NEGOCIO Y SUNAT -->
+      <div id="admin-sub-negocio">
+        <label>Nombre del Negocio (Web y Comprobantes):</label>
+        <input type="text" id="sunat-nombre" placeholder="Ej. Minimarket POS Pro">
+        <label>Nombre por defecto para Cliente de Paso:</label>
+        <input type="text" id="sunat-cliente-paso" placeholder="Ej. Cliente de Paso o Público General">
+        <label>RUC de la Empresa:</label>
+        <input type="text" id="sunat-ruc" placeholder="Ej. 20123456789">
+        <label>Dirección del Local (Impresión):</label>
+        <input type="text" id="sunat-direccion" placeholder="Ej. Av. Principal 123 - Lima">
+        <hr style="margin:12px 0;">
+        <label>Usuario Secundario SOL:</label>
+        <input type="text" id="sunat-user" placeholder="USUARIO01">
+        <label>Clave SOL:</label>
+        <input type="password" id="sunat-pass" placeholder="••••••••">
+        <label>Token / API Key (Proveedor OSE/PSE):</label>
+        <input type="text" id="sunat-token" placeholder="Token API...">
+        <div style="display:flex; gap:10px; margin-top:15px;">
+          <button class="btn" style="flex:1;" onclick="guardarConfigSunat()">Guardar Configuración</button>
+          <button class="btn btn-danger" style="flex:1;" onclick="cerrarConfigSunat()">Cancelar</button>
+        </div>
+      </div>
+
+      <!-- SUBTAB GESTION DE USUARIOS -->
+      <div id="admin-sub-usuarios" style="display:none;">
+        <div style="background:#f8f9fa; padding:10px; border-radius:5px; border:1px solid #ddd; margin-bottom:10px;">
+          <h4 style="margin:0 0 8px 0;">➕ Crear Nuevo Usuario</h4>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:140px;">
+              <label>Usuario:</label>
+              <input type="text" id="new-user-name" placeholder="Ej. cajero2">
+            </div>
+            <div style="flex:1; min-width:140px;">
+              <label>Contraseña:</label>
+              <input type="text" id="new-user-pass" placeholder="Ej. 1234">
+            </div>
+            <div style="flex:1; min-width:150px;">
+              <label>Perfil / Rol:</label>
+              <select id="new-user-rol">
+                <option value="Usuario">Usuario (Cajero)</option>
+                <option value="Administrador">Administrador</option>
+                <option value="Espectador">Espectador (Solo lectura)</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn" style="width:100%; margin-top:8px;" onclick="crearNuevoUsuario()">Guardar Nuevo Usuario</button>
+        </div>
+
+        <h4>Usuarios Registrados</h4>
+        <div style="max-height:240px; overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Perfil / Rol</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-usuarios-admin"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -542,12 +1029,17 @@
     let cobrosFijos = [];
     let gastosLista = [];
     let cortesZ = [];
+    let usuariosLista = [];
+    let historialVentasLista = [];
+    let movimientosInventarioLista = [];
     let carrito = [];
     let usuarioActual = null;
     let montoCajaInicial = 100.00;
     let html5QrCode = null;
     let ultimaVentaRegistrada = null;
     let cumpleanosDescartados = new Set();
+    let procesandoVentaLock = false;
+    let sincronizandoCola = false;
 
     let sunatConfig = {
       nombreNegocio: "Minimarket POS Pro",
@@ -558,6 +1050,151 @@
       claveSol: "",
       tokenApi: ""
     };
+
+    // --- GESTIÓN DE COLA OFFLINE / BAJA SEÑAL EN LOCALSTORAGE ---
+    const STORAGE_KEY_COLA_VENTAS = "pos_cola_ventas_pendientes_v1";
+    let colaVentasPendientes = [];
+
+    function cargarColaOffline() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_COLA_VENTAS);
+        colaVentasPendientes = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(colaVentasPendientes)) colaVentasPendientes = [];
+      } catch (e) {
+        colaVentasPendientes = [];
+      }
+      actualizarBadgeOffline();
+    }
+
+    function guardarColaOffline() {
+      try {
+        localStorage.setItem(STORAGE_KEY_COLA_VENTAS, JSON.stringify(colaVentasPendientes));
+      } catch (e) {}
+      actualizarBadgeOffline();
+    }
+
+    function actualizarBadgeOffline() {
+      const btn = document.getElementById("btn-offline-queue");
+      if (!btn) return;
+      const count = colaVentasPendientes.length;
+      btn.innerText = `📡 Pendientes: ${count}`;
+      if (count > 0) {
+        btn.classList.add("has-pending");
+      } else {
+        btn.classList.remove("has-pending");
+      }
+    }
+
+    function abrirModalColaOffline() {
+      renderTablaColaOffline();
+      document.getElementById("modal-offline").style.display = "block";
+    }
+
+    function cerrarModalColaOffline() {
+      document.getElementById("modal-offline").style.display = "none";
+    }
+
+    function renderTablaColaOffline() {
+      const tbody = document.getElementById("tbody-cola-offline");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+      if (colaVentasPendientes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#28a745; font-weight:bold;">✅ Todas las ventas están sincronizadas con el servidor.</td></tr>`;
+        return;
+      }
+      colaVentasPendientes.forEach((v, idx) => {
+        tbody.innerHTML += `
+          <tr>
+            <td><b>${v.idVenta}</b></td>
+            <td>${v.fechaTexto}</td>
+            <td>${v.clienteNombre}</td>
+            <td><b>S/ ${Number(v.total).toFixed(2)}</b></td>
+            <td>${v.metodoPago}</td>
+            <td style="color:#d97706; font-size:12px;">${v.ultimoError || "En espera de señal"}</td>
+            <td>
+              <button class="btn btn-info btn-sm" onclick="reimprimirDesdeCola(${idx})">🖨️</button>
+              <button class="btn btn-danger btn-sm" onclick="eliminarDeColaOffline(${idx})" title="Descartar si ya fue ingresada manualmente">✕</button>
+            </td>
+          </tr>`;
+      });
+    }
+
+    function reimprimirDesdeCola(idx) {
+      const v = colaVentasPendientes[idx];
+      if (!v) return;
+      ultimaVentaRegistrada = {
+        idVenta: v.idVenta,
+        items: v.items,
+        total: v.total,
+        montoPagado: v.montoPagado,
+        vuelto: v.vuelto,
+        cajero: v.cajero,
+        metodoPago: v.metodoPago,
+        clienteNombre: v.clienteNombre,
+        clienteDni: v.clienteDni,
+        fecha: v.fechaTexto
+      };
+      imprimirUltimoComprobante();
+    }
+
+    function eliminarDeColaOffline(idx) {
+      if (!confirm("¿Seguro que deseas quitar esta venta pendiente de la caché local? Hazlo solo si ya verificaste que está registrada en Google Sheets.")) return;
+      colaVentasPendientes.splice(idx, 1);
+      guardarColaOffline();
+      renderTablaColaOffline();
+    }
+
+    async function sincronizarColaOffline(mostrarFeedback = false) {
+      if (sincronizandoCola) return;
+      if (colaVentasPendientes.length === 0) {
+        if (mostrarFeedback) mostrarToastImpresion("✅ No hay ventas pendientes por sincronizar.", "success", 2500);
+        return;
+      }
+
+      sincronizandoCola = true;
+      const btnSync = document.getElementById("btn-sincronizar-todo");
+      if (btnSync) { btnSync.disabled = true; btnSync.innerText = "⏳ Sincronizando..."; }
+
+      let sincronizadas = 0;
+      const restantes = [];
+
+      for (let i = 0; i < colaVentasPendientes.length; i++) {
+        const ventaPend = colaVentasPendientes[i];
+        try {
+          const res = await enviarServidorConTimeout("registrarVenta", ventaPend, 12000);
+          if (res && res.status === "SUCCESS") {
+            sincronizadas++;
+          } else {
+            ventaPend.ultimoError = (res && res.message) ? res.message : "Sin respuesta del servidor";
+            restantes.push(ventaPend);
+          }
+        } catch (err) {
+          ventaPend.ultimoError = "Señal débil / Sin internet";
+          restantes.push(ventaPend);
+        }
+      }
+
+      colaVentasPendientes = restantes;
+      guardarColaOffline();
+      renderTablaColaOffline();
+      sincronizandoCola = false;
+      if (btnSync) { btnSync.disabled = false; btnSync.innerText = "🔄 Sincronizar Pendientes Ahora"; }
+
+      if (sincronizadas > 0) {
+        mostrarToastImpresion(`✅ ${sincronizadas} venta(s) regularizadas correctamente.`, "success", 3500);
+        await cargarDatosBD(false);
+      } else if (mostrarFeedback) {
+        mostrarToastImpresion("⚠️ Aún no hay conexión estable para regularizar.", "error", 3500);
+      }
+    }
+
+    window.addEventListener("online", () => {
+      if (colaVentasPendientes.length > 0) {
+        sincronizarColaOffline(true);
+      }
+    });
+
+    cargarColaOffline();
 
     // --- GESTIÓN DE PREFIJOS TELEFÓNICOS POR CLIENTE (+51 POR DEFECTO) ---
     let prefijosClientesMap = {};
@@ -608,11 +1245,9 @@
       let telDigitos = String(telefonoRaw || "").replace(/[^\d]/g, "");
       if (!telDigitos) return null;
 
-      // Si el usuario guardó el teléfono ya incluyendo el prefijo (ej. 51987654321), evitar duplicarlo
       if (telDigitos.startsWith(prefijoDigitos) && telDigitos.length > prefijoDigitos.length + 6) {
         return telDigitos;
       }
-      // Si empieza con 0 nacional (ej. 0987654321), quitar el 0 inicial
       if (telDigitos.startsWith("0")) {
         telDigitos = telDigitos.replace(/^0+/, "");
       }
@@ -664,7 +1299,6 @@
         lineas.push(`Este es el detalle de tu cuenta y compras:\n`);
 
         const compras = (data && data.status === "SUCCESS" && Array.isArray(data.compras)) ? data.compras : [];
-        // Priorizar compras al Crédito si existen; si no, mostrar las compras registradas
         const comprasCredito = compras.filter(c => String(c.metodoPago || "").toLowerCase().includes("crédito") || String(c.metodoPago || "").toLowerCase().includes("credito"));
         const listaMostrar = comprasCredito.length > 0 ? comprasCredito : compras;
 
@@ -673,7 +1307,6 @@
         } else {
           lineas.push(`📋 *COMPRAS POR FECHA:*`);
           let sumaListado = 0;
-          // Mostrar hasta 25 registros recientes para no exceder límite de URL en WhatsApp
           listaMostrar.slice(0, 25).forEach(item => {
             const sub = Number(item.total || 0);
             sumaListado += sub;
@@ -826,6 +1459,10 @@
           cobrosFijos = data.cobrosFijos || [];
           gastosLista = data.gastos || [];
           cortesZ = data.cortes || [];
+          usuariosLista = data.usuarios || [];
+          historialVentasLista = data.ventasHistorial || [];
+          movimientosInventarioLista = data.movimientosInventario || [];
+
           if (Array.isArray(data.categorias) && data.categorias.length > 0) {
             categoriasLista = data.categorias;
           }
@@ -929,13 +1566,28 @@
       renderSelects();
       renderGastos();
       renderCortes();
+      renderMovimientosInventario();
+      renderHistorialVentasAdmin();
+      renderUsuariosAdmin();
+    }
+
+    async function enviarServidorConTimeout(accion, payload, timeoutMs = 15000) {
+      const url = `${URL_SCRIPT}?action=guardar&data=${encodeURIComponent(JSON.stringify({ accion, payload }))}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        return await res.json();
+      } catch (e) {
+        clearTimeout(timer);
+        throw e;
+      }
     }
 
     async function enviarServidor(accion, payload) {
-      const url = `${URL_SCRIPT}?action=guardar&data=${encodeURIComponent(JSON.stringify({ accion, payload }))}`;
       try {
-        const res = await fetch(url);
-        return await res.json();
+        return await enviarServidorConTimeout(accion, payload, 20000);
       } catch (e) {
         return { status: "ERROR", message: "Error de conexión con el servidor: " + e.message };
       }
@@ -949,6 +1601,7 @@
       document.getElementById("tab-prod").style.display = esEspectador ? "none" : "inline-block";
       document.getElementById("tab-inv").style.display = esEspectador ? "none" : "inline-block";
       document.getElementById("tab-gastos").style.display = esEspectador ? "none" : "inline-block";
+      document.getElementById("tab-hist-ventas").style.display = esAdmin ? "inline-block" : "none";
       document.getElementById("btn-cobrar").disabled = esEspectador;
 
       const boxClient = document.getElementById("box-add-client");
@@ -959,6 +1612,12 @@
 
       const boxCorte = document.getElementById("box-corte-admin");
       if (boxCorte) boxCorte.style.display = esEspectador ? "none" : "block";
+
+      const boxCorteFecha = document.getElementById("box-corte-fecha-admin");
+      if (boxCorteFecha) boxCorteFecha.style.display = esAdmin ? "block" : "none";
+
+      const thCorteAcc = document.getElementById("th-corte-accion");
+      if (thCorteAcc) thCorteAcc.style.display = esAdmin ? "table-cell" : "none";
     }
 
     async function iniciarSesion() {
@@ -1023,7 +1682,16 @@
       aplicarBrandingNegocio();
       actualizarFechaHoraActualGasto();
 
-      cargarDatosBD();
+      await cargarDatosBD();
+      if (colaVentasPendientes.length > 0 && navigator.onLine) {
+        sincronizarColaOffline(true);
+      }
+    }
+
+    function cambiarSubTabAdmin(cual) {
+      document.getElementById("admin-sub-negocio").style.display = (cual === "negocio") ? "block" : "none";
+      document.getElementById("admin-sub-usuarios").style.display = (cual === "usuarios") ? "block" : "none";
+      if (cual === "usuarios") renderUsuariosAdmin();
     }
 
     function abrirConfigSunat() {
@@ -1035,6 +1703,7 @@
       document.getElementById("sunat-user").value = sunatConfig.usuarioSol || "";
       document.getElementById("sunat-pass").value = sunatConfig.claveSol || "";
       document.getElementById("sunat-token").value = sunatConfig.tokenApi || "";
+      cambiarSubTabAdmin("negocio");
       document.getElementById("modal-sunat").style.display = "block";
     }
 
@@ -1065,15 +1734,86 @@
       }
     }
 
+    // --- GESTIÓN DE USUARIOS DESDE LA WEB ---
+    function renderUsuariosAdmin() {
+      const tbody = document.getElementById("tbody-usuarios-admin");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+      if (usuariosLista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">No hay usuarios cargados.</td></tr>`;
+        return;
+      }
+      usuariosLista.forEach(u => {
+        const nomEsc = u.usuario.replace(/'/g, "\\'");
+        const esMismo = usuarioActual && usuarioActual.usuario.toLowerCase() === u.usuario.toLowerCase();
+        const btnToggle = esMismo ? "" : `<button class="btn btn-warning btn-sm" onclick="cambiarEstadoUsuario('${nomEsc}', '${u.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO'}')">${u.estado === 'ACTIVO' ? 'Desactivar' : 'Activar'}</button>`;
+        const btnDel = esMismo ? `<small style="color:#666;">(Sesión actual)</small>` : `<button class="btn btn-danger btn-sm" onclick="eliminarUsuarioAdmin('${nomEsc}')">Eliminar</button>`;
+        tbody.innerHTML += `
+          <tr>
+            <td><b>${u.usuario}</b></td>
+            <td>${u.rol}</td>
+            <td style="color:${u.estado === 'ACTIVO' ? '#28a745' : '#dc3545'}; font-weight:bold;">${u.estado}</td>
+            <td>${btnToggle} ${btnDel}</td>
+          </tr>`;
+      });
+    }
+
+    async function crearNuevoUsuario() {
+      if (!usuarioActual || usuarioActual.rol !== "Administrador") return alert("Solo el Administrador puede crear usuarios.");
+      const usuario = document.getElementById("new-user-name").value.trim();
+      const clave = document.getElementById("new-user-pass").value.trim();
+      const rol = document.getElementById("new-user-rol").value;
+
+      if (!usuario || !clave) return alert("Ingrese nombre de usuario y contraseña.");
+
+      mostrarToastImpresion("Creando usuario...", "info", 0);
+      const res = await enviarServidor("crearUsuario", { usuario, clave, rol });
+      if (res && res.status === "SUCCESS") {
+        mostrarToastImpresion(`✅ Usuario "${usuario}" (${rol}) creado.`, "success", 3000);
+        document.getElementById("new-user-name").value = "";
+        document.getElementById("new-user-pass").value = "";
+        await cargarDatosBD(false);
+        renderUsuariosAdmin();
+      } else {
+        mostrarToastImpresion("❌ Error al crear usuario.", "error", 3500);
+        alert("No se pudo crear el usuario: " + (res && res.message ? res.message : "Error desconocido"));
+      }
+    }
+
+    async function cambiarEstadoUsuario(usuario, nuevoEstado) {
+      const res = await enviarServidor("actualizarEstadoUsuario", { usuario, estado: nuevoEstado });
+      if (res && res.status === "SUCCESS") {
+        await cargarDatosBD(false);
+        renderUsuariosAdmin();
+      } else {
+        alert("Error: " + (res && res.message ? res.message : "No se pudo actualizar"));
+      }
+    }
+
+    async function eliminarUsuarioAdmin(usuario) {
+      if (!confirm(`¿Seguro que deseas eliminar permanentemente al usuario "${usuario}"?`)) return;
+      const res = await enviarServidor("eliminarUsuario", { usuario });
+      if (res && res.status === "SUCCESS") {
+        mostrarToastImpresion(`✅ Usuario "${usuario}" eliminado.`, "success", 2500);
+        await cargarDatosBD(false);
+        renderUsuariosAdmin();
+      } else {
+        alert("Error: " + (res && res.message ? res.message : "No se pudo eliminar"));
+      }
+    }
+
     function verTab(sec, btn) {
-      ['ventas','clientes','productos','inventario','gastos','corte'].forEach(s => {
-        document.getElementById('sec-' + s).style.display = (s === sec) ? 'block' : 'none';
+      ['ventas','clientes','productos','inventario','gastos','historialVentas','corte'].forEach(s => {
+        const el = document.getElementById('sec-' + s);
+        if (el) el.style.display = (s === sec) ? 'block' : 'none';
       });
       document.querySelectorAll('.nav-tabs button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       if (sec === 'gastos' && document.getElementById("chk-gasto-ahora").checked) {
         actualizarFechaHoraActualGasto();
       }
+      if (sec === 'historialVentas') renderHistorialVentasAdmin();
+      if (sec === 'inventario') renderMovimientosInventario();
     }
 
     function renderCobrosFijos() {
@@ -1347,7 +2087,21 @@
       }
     }
 
+    function descontarStockLocalTemporal(items) {
+      items.forEach(it => {
+        if (!it.esCobroFijo && it.id) {
+          const cb = codigosBarra.find(c => c.id === it.id && (c.fechaVencimiento || "") === (it.fechaVencimiento || ""));
+          if (cb) cb.stockActual = Math.max(0, Number(cb.stockActual || 0) - Number(it.cantidad || 0));
+          const pr = productos.find(p => p.id === it.id);
+          if (pr) pr.stockActual = Math.max(0, Number(pr.stockActual || 0) - Number(it.cantidad || 0));
+        }
+      });
+      renderProductos();
+      renderSelects();
+    }
+
     async function procesarPago() {
+      if (procesandoVentaLock) return;
       if (usuarioActual && usuarioActual.rol === "Espectador") {
         return alert("El rol Espectador no tiene permisos para registrar ventas.");
       }
@@ -1380,9 +2134,15 @@
       }
 
       const vueltoCalculado = modo === "Crédito" ? 0 : Math.max(0, montoPagado - totalVenta);
+      const idVentaUnico = "V-" + Date.now() + "-" + Math.floor(Math.random() * 900 + 100);
+      const ahora = new Date();
 
       const payload = {
-        items: carrito,
+        idVenta: idVentaUnico,
+        fechaIso: ahora.toISOString(),
+        fechaTexto: ahora.toLocaleString(),
+        items: JSON.parse(JSON.stringify(carrito)),
+        total: totalVenta,
         cajero: usuarioActual.usuario,
         metodoPago: modo,
         clienteNombre: nombreClienteVenta,
@@ -1392,32 +2152,62 @@
         vuelto: vueltoCalculado
       };
 
-      const res = await enviarServidor("registrarVenta", payload);
-      if (res && res.status === "SUCCESS") {
-        ultimaVentaRegistrada = {
-          idVenta: res.idVenta || ("V-" + Date.now()),
-          items: [...carrito],
-          total: totalVenta,
-          montoPagado: montoPagado,
-          vuelto: vueltoCalculado,
-          cajero: usuarioActual.usuario,
-          metodoPago: modo,
-          clienteNombre: nombreClienteVenta,
-          clienteDni: dniClienteVenta,
-          fecha: new Date().toLocaleString()
-        };
+      const btnCobrar = document.getElementById("btn-cobrar");
+      procesandoVentaLock = true;
+      btnCobrar.disabled = true;
+      btnCobrar.innerText = "⏳ Procesando venta...";
+
+      let guardadoEnNube = false;
+      try {
+        if (!navigator.onLine) throw new Error("Sin conexión a internet");
+        const res = await enviarServidorConTimeout("registrarVenta", payload, 12000);
+        if (res && res.status === "SUCCESS") {
+          guardadoEnNube = true;
+          payload.idVenta = res.idVenta || idVentaUnico;
+        } else {
+          throw new Error(res && res.message ? res.message : "Respuesta incompleta del servidor");
+        }
+      } catch (err) {
+        payload.ultimoError = err.message || "Baja señal";
+        colaVentasPendientes.push(payload);
+        guardarColaOffline();
+        descontarStockLocalTemporal(payload.items);
+      }
+
+      ultimaVentaRegistrada = {
+        idVenta: payload.idVenta,
+        items: [...payload.items],
+        total: totalVenta,
+        montoPagado: montoPagado,
+        vuelto: vueltoCalculado,
+        cajero: usuarioActual.usuario,
+        metodoPago: modo,
+        clienteNombre: nombreClienteVenta,
+        clienteDni: dniClienteVenta,
+        fecha: payload.fechaTexto
+      };
+
+      carrito = [];
+      document.getElementById("monto-pagado").value = "";
+      document.getElementById("sel-cliente-venta").value = "__PASO__";
+      alCambiarClienteVenta();
+      renderCarrito();
+
+      btnCobrar.disabled = false;
+      btnCobrar.innerText = "Cobrar Venta";
+      procesandoVentaLock = false;
+
+      if (guardadoEnNube) {
         alert(`¡Venta registrada con éxito!\nCliente: ${nombreClienteVenta}\nTotal: S/ ${totalVenta.toFixed(2)} | Pagó: S/ ${montoPagado.toFixed(2)} | Vuelto: S/ ${vueltoCalculado.toFixed(2)}`);
         if (confirm("¿Deseas imprimir el comprobante electrónico de esta venta ahora?")) {
           imprimirUltimoComprobante();
         }
-        carrito = [];
-        document.getElementById("monto-pagado").value = "";
-        document.getElementById("sel-cliente-venta").value = "__PASO__";
-        alCambiarClienteVenta();
-        renderCarrito();
         await cargarDatosBD(false);
       } else {
-        alert("Error al registrar venta: " + (res.message || "Error de conexión"));
+        alert(`⚠️ Señal baja o sin internet.\nLa venta (${payload.idVenta}) se guardó en CACHÉ LOCAL (${colaVentasPendientes.length} pendiente(s)) y se regularizará automáticamente al recuperar señal.\n\nTotal: S/ ${totalVenta.toFixed(2)} | Vuelto: S/ ${vueltoCalculado.toFixed(2)}`);
+        if (confirm("¿Deseas imprimir el comprobante de esta venta ahora?")) {
+          imprimirUltimoComprobante();
+        }
       }
     }
 
@@ -1733,7 +2523,7 @@
     }
 
     async function imprimirUltimoComprobante() {
-      if (!ultimaVentaRegistrada) return alert("No hay ninguna venta registrada recientemente en esta sesión.");
+      if (!ultimaVentaRegistrada) return alert("No hay ninguna venta seleccionada para imprimir.");
 
       let tipoComprobante = prompt("¿Qué desea emitir?\n1. Boleta Electrónica\n2. Factura Electrónica", "1");
       if (tipoComprobante !== "1" && tipoComprobante !== "2") return;
@@ -2125,21 +2915,173 @@
     function llenarSelectMerma(lista) {
       const selMer = document.getElementById("sel-merma-prod");
       selMer.innerHTML = "";
-      lista.forEach(cb => {
+      lista.forEach((cb, idx) => {
         let vencTxt = cb.fechaVencimiento ? ` [Venc: ${cb.fechaVencimiento}]` : " [Sin Vencimiento]";
-        selMer.innerHTML += `<option value="${cb.id}|${cb.fechaVencimiento || ''}">${cb.descripcion}${vencTxt} - Stock: ${cb.stockActual}</option>`;
+        selMer.innerHTML += `<option value="${cb.id}|${cb.fechaVencimiento || ''}" ${idx === 0 ? 'selected' : ''}>${cb.descripcion}${vencTxt} - Stock: ${cb.stockActual}</option>`;
       });
       selMer.onchange = function() {
-        const val = selMer.value.split('|');
-        document.getElementById("merma-id-seleccionado").value = val[0];
-        document.getElementById("merma-venc-seleccionado").value = val[1];
-        document.getElementById("lbl-prod-elegido").innerText = "Seleccionado ID: " + val[0] + (val[1] ? " | Venc: " + val[1] : " | Sin Venc.");
+        const val = selMer.value ? selMer.value.split('|') : ["", ""];
+        document.getElementById("merma-id-seleccionado").value = val[0] || "";
+        document.getElementById("merma-venc-seleccionado").value = val[1] || "";
+        document.getElementById("lbl-prod-elegido").innerText = val[0]
+          ? ("Seleccionado ID: " + val[0] + (val[1] ? " | Venc: " + val[1] : " | Sin Venc."))
+          : "";
       };
+      selMer.onchange();
     }
 
     function filtrarMerma(txt) {
       const filtrados = codigosBarra.filter(cb => cb.descripcion.toLowerCase().includes(txt.toLowerCase()) || cb.id.toLowerCase().includes(txt.toLowerCase()));
       llenarSelectMerma(filtrados);
+    }
+
+    function renderMovimientosInventario() {
+      const tbody = document.querySelector("#tbl-mov-inv tbody");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+      const tipoFiltro = document.getElementById("filtro-tipo-mov") ? document.getElementById("filtro-tipo-mov").value : "TODOS";
+      const txtFiltro = document.getElementById("filtro-txt-mov") ? document.getElementById("filtro-txt-mov").value.toLowerCase().trim() : "";
+
+      const filtrados = movimientosInventarioLista.filter(m => {
+        if (tipoFiltro !== "TODOS" && m.tipo !== tipoFiltro) return false;
+        if (txtFiltro && !m.descripcion.toLowerCase().includes(txtFiltro) && !m.idProducto.toLowerCase().includes(txtFiltro) && !m.motivo.toLowerCase().includes(txtFiltro)) return false;
+        return true;
+      });
+
+      if (filtrados.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">Sin movimientos registrados con este filtro.</td></tr>`;
+        return;
+      }
+
+      filtrados.slice(0, 150).forEach(m => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${m.fechaHora}</td>
+            <td><span class="badge-mov mov-${m.tipo}">${m.tipo}</span></td>
+            <td><b>${m.descripcion}</b> <small style="color:#666;">(${m.idProducto})</small></td>
+            <td>${m.fechaVencimiento || 'S/F'}</td>
+            <td><b>${m.cantidad}</b></td>
+            <td>${m.motivo}</td>
+            <td>${m.usuario}</td>
+          </tr>`;
+      });
+    }
+
+    async function registrarMovimientoInventarioWeb() {
+      const pId = document.getElementById("merma-id-seleccionado").value;
+      const pVenc = document.getElementById("merma-venc-seleccionado").value;
+      const cant = parseFloat(document.getElementById("cant-merma").value);
+      const tipoMov = document.getElementById("tipo-mov-inv").value;
+      const motivo = document.getElementById("motivo-mov-inv").value.trim();
+
+      if (!pId) return alert("Seleccione un lote de producto.");
+      if (isNaN(cant) || cant < 0) return alert("Ingrese una cantidad válida.");
+
+      mostrarToastImpresion("Registrando movimiento de inventario...", "info", 0);
+      const res = await enviarServidor("registrarMovimientoInventario", {
+        id: pId,
+        fechaVencimiento: pVenc,
+        cantidad: cant,
+        tipo: tipoMov,
+        motivo: motivo,
+        usuario: usuarioActual ? usuarioActual.usuario : ""
+      });
+      if (res && res.status === "SUCCESS") {
+        mostrarToastImpresion("✅ Movimiento de inventario registrado.", "success", 3000);
+        document.getElementById("motivo-mov-inv").value = "";
+        await cargarDatosBD(false);
+      } else {
+        mostrarToastImpresion("❌ Error al registrar movimiento.", "error", 3500);
+        alert("Error: " + (res && res.message ? res.message : "Error de conexión"));
+      }
+    }
+
+    // --- HISTORIAL GENERAL DE VENTAS (ADMIN: VER, REIMPRIMIR, ANULAR) ---
+    function renderHistorialVentasAdmin() {
+      const tbody = document.querySelector("#tbl-historial-ventas tbody");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+
+      const fechaFiltro = document.getElementById("filtro-ventas-fecha") ? document.getElementById("filtro-ventas-fecha").value : "";
+      const txtFiltro = document.getElementById("filtro-ventas-txt") ? document.getElementById("filtro-ventas-txt").value.toLowerCase().trim() : "";
+
+      const filtradas = historialVentasLista.filter(v => {
+        if (fechaFiltro && v.fechaIsoDia !== fechaFiltro) return false;
+        if (txtFiltro) {
+          const blob = `${v.idVenta} ${v.clienteNombre} ${v.cajero} ${v.metodoPago} ${v.resumenItems}`.toLowerCase();
+          if (!blob.includes(txtFiltro)) return false;
+        }
+        return true;
+      });
+
+      if (filtradas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;">No se encontraron ventas registradas.</td></tr>`;
+        return;
+      }
+
+      filtradas.forEach(v => {
+        const esAnulada = v.estado === "ANULADA";
+        const estiloFila = esAnulada ? "background:#f8d7da; color:#721c24; text-decoration:line-through;" : "";
+        const btnReimp = `<button class="btn btn-info btn-sm" onclick="reimprimirVentaHistorial('${v.idVenta}')">🖨️ Reimprimir</button>`;
+        const btnAnular = esAnulada
+          ? `<span style="font-weight:bold; color:#721c24;">ANULADA</span>`
+          : `<button class="btn btn-danger btn-sm" onclick="anularVentaAdmin('${v.idVenta}')">🗑️ Anular</button>`;
+
+        tbody.innerHTML += `
+          <tr style="${estiloFila}">
+            <td><b>${v.idVenta}</b></td>
+            <td>${v.fecha}</td>
+            <td>${v.clienteNombre}</td>
+            <td style="font-size:12px;">${v.resumenItems}</td>
+            <td><b>S/ ${Number(v.total).toFixed(2)}</b></td>
+            <td>${v.metodoPago}</td>
+            <td>${v.cajero}</td>
+            <td><small>${v.hojaOrigen}</small></td>
+            <td style="text-decoration:none;">${btnReimp} ${btnAnular}</td>
+          </tr>`;
+      });
+    }
+
+    function reimprimirVentaHistorial(idVenta) {
+      const v = historialVentasLista.find(item => item.idVenta === idVenta);
+      if (!v) return alert("Venta no encontrada.");
+      ultimaVentaRegistrada = {
+        idVenta: v.idVenta,
+        items: v.items,
+        total: v.total,
+        montoPagado: v.total,
+        vuelto: 0,
+        cajero: v.cajero,
+        metodoPago: v.metodoPago,
+        clienteNombre: v.clienteNombre,
+        clienteDni: v.clienteDni || "",
+        fecha: v.fecha
+      };
+      imprimirUltimoComprobante();
+    }
+
+    async function anularVentaAdmin(idVenta) {
+      if (!usuarioActual || usuarioActual.rol !== "Administrador") {
+        return alert("Solo el Administrador puede anular ventas.");
+      }
+      if (!confirm(`⚠️ ¿Seguro que deseas ANULAR / ELIMINAR la venta ${idVenta}?\n\nEsta acción:\n• Devolverá el stock a los productos afectados.\n• Descontará la deuda si fue venta a Crédito.\n• Excluirá el monto del Corte Z.\n• Registrará la devolución en el Kardex.`)) {
+        return;
+      }
+
+      mostrarToastImpresion(`⏳ Anulando venta ${idVenta} y restaurando trazabilidad...`, "info", 0);
+      const res = await enviarServidor("anularVenta", {
+        idVenta: idVenta,
+        usuario: usuarioActual.usuario
+      });
+
+      if (res && res.status === "SUCCESS") {
+        mostrarToastImpresion(`✅ Venta ${idVenta} anulada correctamente.`, "success", 3500);
+        await cargarDatosBD(false);
+        renderHistorialVentasAdmin();
+      } else {
+        mostrarToastImpresion("❌ Error al anular venta.", "error", 3500);
+        alert("No se pudo anular la venta: " + (res && res.message ? res.message : "Error desconocido"));
+      }
     }
 
     function actualizarFechaHoraActualGasto() {
@@ -2236,13 +3178,34 @@
     function renderCortes() {
       const tbody = document.querySelector("#tbl-cortes tbody");
       tbody.innerHTML = "";
+      const esAdmin = usuarioActual && usuarioActual.rol === "Administrador";
+      const cols = esAdmin ? 10 : 9;
+
       if (cortesZ.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;">No hay cortes previos registrados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${cols}" style="text-align:center;">No hay cortes previos registrados.</td></tr>`;
         return;
       }
       cortesZ.forEach(cz => {
-        tbody.innerHTML += `<tr><td>${cz.idCorte}</td><td>${cz.tipo}</td><td>${cz.fecha}</td><td>${cz.cajero}</td><td>S/ ${Number(cz.efectivo).toFixed(2)}</td><td>S/ ${Number(cz.gastosEfectivo || 0).toFixed(2)}</td><td>S/ ${Number(cz.yape).toFixed(2)}</td><td>S/ ${Number(cz.plin).toFixed(2)}</td><td>S/ ${Number(cz.diferencia).toFixed(2)}</td></tr>`;
+        const tdAdmin = esAdmin
+          ? `<td><button class="btn btn-danger btn-sm" onclick="eliminarCorteAdmin('${cz.idCorte}')">🗑️ Borrar</button></td>`
+          : "";
+        tbody.innerHTML += `<tr><td>${cz.idCorte}</td><td>${cz.tipo}</td><td>${cz.fecha}</td><td>${cz.cajero}</td><td>S/ ${Number(cz.efectivo).toFixed(2)}</td><td>S/ ${Number(cz.gastosEfectivo || 0).toFixed(2)}</td><td>S/ ${Number(cz.yape).toFixed(2)}</td><td>S/ ${Number(cz.plin).toFixed(2)}</td><td>S/ ${Number(cz.diferencia).toFixed(2)}</td>${tdAdmin}</tr>`;
       });
+    }
+
+    async function eliminarCorteAdmin(idCorte) {
+      if (!usuarioActual || usuarioActual.rol !== "Administrador") return alert("Solo el Administrador puede borrar cortes.");
+      if (!confirm(`¿Seguro que deseas eliminar el registro de corte ${idCorte}?`)) return;
+
+      mostrarToastImpresion("Eliminando corte...", "info", 0);
+      const res = await enviarServidor("eliminarCorte", { idCorte });
+      if (res && res.status === "SUCCESS") {
+        mostrarToastImpresion(`✅ Corte ${idCorte} eliminado.`, "success", 3000);
+        await cargarDatosBD(false);
+      } else {
+        mostrarToastImpresion("❌ Error al eliminar corte.", "error", 3500);
+        alert("No se pudo eliminar: " + (res && res.message ? res.message : "Error desconocido"));
+      }
     }
 
     async function guardarCliente() {
@@ -2292,7 +3255,8 @@
         stockMinimo: esExistente ? 5 : document.getElementById("p-minimo").value,
         categoria: esExistente ? "Otros" : document.getElementById("p-cat").value,
         fechaVencimiento: document.getElementById("p-venc").value,
-        stockActual: document.getElementById("p-stock").value
+        stockActual: document.getElementById("p-stock").value,
+        usuario: usuarioActual ? usuarioActual.usuario : ""
       };
       const res = await enviarServidor("registrarProducto", payload);
       if (res && res.status === "SUCCESS") {
@@ -2303,26 +3267,23 @@
       }
     }
 
-    async function registrarMerma() {
-      const pId = document.getElementById("merma-id-seleccionado").value;
-      const pVenc = document.getElementById("merma-venc-seleccionado").value;
-      const cant = document.getElementById("cant-merma").value;
-      if (!pId) return alert("Seleccione un lote de producto.");
-
-      const res = await enviarServidor("registrarMerma", { id: pId, fechaVencimiento: pVenc, cantidad: cant });
-      if (res && res.status === "SUCCESS") {
-        alert("¡Merma registrada y stock descontado!");
-        await cargarDatosBD(false);
-      } else {
-        alert("Error al registrar merma: " + (res.message || "Error de conexión"));
-      }
-    }
-
     async function ejecutarCorte(tipo) {
       const ef = parseFloat(document.getElementById("corte-efectivo").value) || 0;
-      const res = await enviarServidor("ejecutarCorte", { cajero: usuarioActual.usuario, montoInicial: montoCajaInicial, efectivoDeclarado: ef, tipo: tipo });
+      const fechaEsp = (usuarioActual && usuarioActual.rol === "Administrador" && tipo === "CORTE_Z")
+        ? (document.getElementById("corte-fecha-especifica").value || "")
+        : "";
+
+      const res = await enviarServidor("ejecutarCorte", {
+        cajero: usuarioActual.usuario,
+        rol: usuarioActual.rol,
+        montoInicial: montoCajaInicial,
+        efectivoDeclarado: ef,
+        tipo: tipo,
+        fechaEspecifica: fechaEsp
+      });
       if (res && res.status === "SUCCESS") {
-        alert(`¡${tipo === 'CORTE_X' ? 'Corte X de Turno' : 'Corte Z Final y Cierre Mensual Histórico'} registrado!\nVentas Efectivo: S/ ${Number(res.efectivo).toFixed(2)}\nGastos Efectivo: S/ ${Number(res.gastosEfectivo || 0).toFixed(2)}\nDiferencia en Caja: S/ ${Number(res.diferencia).toFixed(2)}`);
+        alert(`¡${tipo === 'CORTE_X' ? 'Corte X de Turno' : 'Corte Z Final'} registrado!${fechaEsp ? '\nFecha filtrada: ' + fechaEsp : ''}\nVentas Efectivo: S/ ${Number(res.efectivo).toFixed(2)}\nGastos Efectivo: S/ ${Number(res.gastosEfectivo || 0).toFixed(2)}\nDiferencia en Caja: S/ ${Number(res.diferencia).toFixed(2)}`);
+        document.getElementById("corte-fecha-especifica").value = "";
         await cargarDatosBD(false);
       } else {
         alert("Error al ejecutar corte: " + (res.message || "Error de conexión"));
