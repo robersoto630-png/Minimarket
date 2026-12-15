@@ -4,720 +4,957 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Minimarket POS Pro</title>
-  <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f3f5f8;
+      color: #1f2937;
+    }
+    .topbar {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 16px auto;
+      padding: 0 14px 40px;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .login-box {
+      max-width: 420px;
+      margin: 48px auto;
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .nav-tabs button {
+      padding: 9px 14px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    .nav-tabs button.active {
+      background: #0d6efd;
+      color: #ffffff;
+      border-color: #0d6efd;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 900px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+    .form-row > * {
+      flex: 1 1 160px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+      background: #ffffff;
+    }
+    label {
+      font-size: 12px;
+      font-weight: bold;
+      color: #334155;
+      display: block;
+      margin-bottom: 3px;
+    }
+    .btn {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+    .btn-primary { background: #0d6efd; color: #fff; }
+    .btn-success { background: #198754; color: #fff; }
+    .btn-danger { background: #dc3545; color: #fff; }
+    .btn-warning { background: #ffc107; color: #000; }
+    .btn-info { background: #0dcaf0; color: #000; }
+    .btn-secondary { background: #64748b; color: #fff; }
+    .btn-purple { background: #7c3aed; color: #fff; }
+    .btn-wa { background: #22c55e; color: #fff; }
+    .btn-wa-dark { background: #15803d; color: #fff; }
+    .btn-prefix {
+      background: #e2e8f0;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-quick, .btn-cobro-fijo {
+      position: relative;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+    .btn-quick:hover, .btn-cobro-fijo:hover {
+      background: #eff6ff;
+      border-color: #0d6efd;
+    }
+    .del-cf {
+      position: absolute;
+      top: 2px;
+      right: 5px;
+      color: #dc3545;
+      font-weight: bold;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .search-box {
+      position: relative;
+    }
+    #search-box {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border: 1px solid #0d6efd;
+      border-radius: 6px;
+      max-height: 260px;
+      overflow-y: auto;
+      z-index: 50;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+    }
+    .search-item {
+      padding: 8px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .search-item:hover { background: #eff6ff; }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 8px 7px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: bold;
+      color: #0f172a;
+    }
+    .qty-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .qty-btn {
+      width: 24px;
+      height: 24px;
+      border: 1px solid #94a3b8;
+      background: #f8fafc;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .qty-input {
+      width: 58px;
+      padding: 4px 6px;
+      text-align: center;
+      font-size: 13px;
+    }
+    .total-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      margin: 10px 0;
+    }
+    .vuelto-falta {
+      color: #dc3545 !important;
+      font-weight: bold;
+    }
+    .acciones-cli, .action-stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .badge-mov {
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      color: #fff;
+      background: #64748b;
+    }
+    .mov-INGRESO, .mov-DEVOLUCION, .mov-REACTIVACION { background: #198754; }
+    .mov-SALIDA { background: #dc3545; }
+    .mov-AJUSTE { background: #0d6efd; }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 200;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .modal-card {
+      max-width: 780px;
+      margin: 24px auto;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    #toast-impresion {
+      display: none;
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0d6efd;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 13px;
+      z-index: 300;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    }
+    #bday-dock {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 150;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 300px;
+    }
+    .bday-toast {
+      position: relative;
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      border-left: 5px solid #d97706;
+      border-radius: 8px;
+      padding: 10px 26px 10px 12px;
+      font-size: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+    .bday-toast-close {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      background: none;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      color: #78350f;
+    }
+  </style>
 </head>
 <body>
 
-  <div id="toast-impresion"></div>
-  <div id="bday-dock"></div>
-
-  <!-- VISTA LOGIN -->
-  <div id="login-view">
-    <h3 id="login-brand-title" style="text-align:center; color:var(--primary);">Minimarket POS Pro - Login</h3>
-    <label>Usuario:</label>
-    <input type="text" id="log-user" placeholder="Ej. admin o cajero1" onkeydown="if(event.key==='Enter') iniciarSesion()">
-    <label>Contraseña:</label>
-    <input type="password" id="log-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter') iniciarSesion()">
-    <label>Monto de Caja Inicial S/:</label>
-    <input type="number" id="caja-inicial" value="100.00" step="0.10" onkeydown="if(event.key==='Enter') iniciarSesion()">
-    <button id="btn-login" class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
+  <!-- VISTA DE INICIO DE SESIÓN -->
+  <div id="login-view" class="login-box">
+    <h2 id="login-brand-title" style="margin-top:0; text-align:center;">Minimarket POS Pro - Login</h2>
+    <div style="margin-bottom:10px;">
+      <label for="log-user">Usuario</label>
+      <input type="text" id="log-user" placeholder="Ej. admin" autocomplete="username" />
+    </div>
+    <div style="margin-bottom:10px;">
+      <label for="log-pass">Contraseña</label>
+      <input type="password" id="log-pass" placeholder="••••••••" autocomplete="current-password" />
+    </div>
+    <div style="margin-bottom:14px;">
+      <label for="caja-inicial">Monto Inicial en Caja (S/)</label>
+      <input type="number" id="caja-inicial" step="0.01" value="0.00" />
+    </div>
+    <button id="btn-login" class="btn btn-primary" style="width:100%;" onclick="iniciarSesion()">Ingresar al Sistema</button>
   </div>
 
-  <!-- VISTA PRINCIPAL -->
+  <!-- VISTA PRINCIPAL DEL SISTEMA -->
   <div id="app-view" style="display:none;">
-    <div class="topbar">
+    <header class="topbar">
       <div class="topbar-left">
-        <strong id="app-brand-title" style="font-size:17px;">Minimarket POS Pro</strong>
-        <span id="user-display" style="background:#334155; padding:4px 9px; border-radius:4px; font-size:12px;"></span>
+        <strong id="app-brand-title" style="font-size:16px;">Minimarket POS Pro</strong>
+        <span id="user-display" style="font-size:12px; color:#cbd5e1;"></span>
+        <span id="badge-offline-cola" style="display:none; background:#dc3545; color:#fff; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:bold;"></span>
       </div>
       <div class="topbar-right">
-        <button id="btn-dup-alert" class="btn btn-warning btn-sm" style="display:none;" onclick="abrirModalVerificadorDuplicados()">🔎 Duplicados: 0</button>
-        <button id="btn-offline-queue" class="btn btn-info btn-sm" onclick="abrirModalColaOffline()">📡 Pendientes: 0</button>
+        <button id="btn-sync-offline" class="btn btn-warning btn-sm" style="display:none;" onclick="sincronizarColaOffline(true)">🔄 Sincronizar Pendientes</button>
         <button id="btn-bt-status" class="btn btn-warning btn-sm" onclick="vincularImpresoraBluetooth(true)">🖨️ BT: Desconectado</button>
-        <button class="btn btn-primary btn-sm" onclick="cargarDatosBD(true)">🔄 Actualizar BD</button>
-        <button id="btn-config-sunat" class="btn btn-purple btn-sm" style="display:none;" onclick="abrirConfigSunat()">⚙️ Admin / SUNAT</button>
+        <button id="btn-config-sunat" class="btn btn-secondary btn-sm" style="display:none;" onclick="abrirConfigSunat()">⚙️ Admin / SUNAT</button>
+        <button class="btn btn-info btn-sm" onclick="cargarDatosBD(true)">↻ Actualizar</button>
         <button class="btn btn-danger btn-sm" onclick="location.reload()">Salir</button>
       </div>
-    </div>
+    </header>
 
-    <div class="nav-tabs">
-      <button class="active" onclick="verTab('ventas', this)">🛒 Punto de Venta</button>
-      <button onclick="verTab('clientes', this)">👥 Clientes y Créditos</button>
-      <button id="tab-prod" onclick="verTab('productos', this)">📦 Productos</button>
-      <button id="tab-inv" onclick="verTab('inventario', this)">📋 Inventario / Kardex</button>
-      <button id="tab-gastos" onclick="verTab('gastos', this)">💸 Gastos</button>
-      <button id="tab-hist-ventas" style="display:none;" onclick="verTab('historialVentas', this)">🧾 Historial Ventas</button>
-      <button onclick="verTab('corte', this)">💰 Corte de Caja (X / Z)</button>
-    </div>
+    <div class="container">
+      <div class="nav-tabs">
+        <button class="active" onclick="verTab('ventas', this)">🛒 Ventas</button>
+        <button onclick="verTab('clientes', this)">👥 Clientes y Créditos</button>
+        <button id="tab-prod" onclick="verTab('productos', this)">📦 Productos</button>
+        <button id="tab-inv" onclick="verTab('inventario', this)">📋 Inventario / Kardex</button>
+        <button id="tab-gastos" onclick="verTab('gastos', this)">💸 Gastos</button>
+        <button id="tab-hist-ventas" style="display:none;" onclick="verTab('historialVentas', this)">🧾 Historial Ventas</button>
+        <button onclick="verTab('corte', this)">🧮 Cortes X / Z</button>
+      </div>
 
-    <!-- SECCIÓN 1: PUNTO DE VENTA -->
-    <div id="sec-ventas" class="panel">
-      <div class="layout-grid">
-        <div class="flex-1">
-          <h4>🔍 Buscar o Escanear Producto</h4>
-          <div style="display:flex; gap:6px; margin-bottom:6px;">
-            <div class="search-wrapper" style="flex:1;">
-              <input type="text" id="txt-buscar" placeholder="Escanee código de barras o escriba nombre..." oninput="filtrarProductos(this.value)" onkeydown="detectarEscaner(event)" style="margin:0;">
-              <div id="search-box" class="search-dropdown"></div>
+      <!-- SECCIÓN 1: VENTAS -->
+      <section id="sec-ventas">
+        <div class="grid-2">
+          <div>
+            <div class="card">
+              <div class="form-row">
+                <div style="flex:2 1 240px;">
+                  <label for="txt-buscar">Buscar por Nombre, ID o Código de Barras</label>
+                  <div class="search-box">
+                    <input type="text" id="txt-buscar" placeholder="Escriba o escanee código..." oninput="filtrarProductos(this.value)" onkeydown="detectarEscaner(event)" />
+                    <div id="search-box"></div>
+                  </div>
+                </div>
+                <div style="flex:0 0 auto; align-self:flex-end;">
+                  <button type="button" class="btn btn-secondary" onclick="abrirCamaraEscaner()">📷 Cámara</button>
+                </div>
+              </div>
+              <div id="reader" style="display:none; margin-top:10px;"></div>
+
+              <div class="form-row" style="margin-top:8px;">
+                <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:normal;">
+                  <input type="checkbox" id="chk-precio-mayor" style="width:auto;" onchange="recalcularPreciosCarrito(); renderCarrito();" />
+                  Usar Precio por Mayor
+                </label>
+              </div>
             </div>
-            <button class="btn btn-info" onclick="abrirCamaraEscaner()" title="Escanear con cámara">📷</button>
-          </div>
-          <div id="reader" style="display:none; width:100%; margin-bottom:8px;"></div>
 
-          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:8px 0;">
-            <input type="checkbox" id="chk-precio-mayor" style="width:auto; margin:0;" onchange="recalcularPreciosCarrito(); renderCarrito();">
-            <span>Aplicar Precio al Por Mayor</span>
-          </label>
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <strong>⚡ Cobros Fijos Rápidos</strong>
+                <button type="button" class="btn btn-primary btn-sm" onclick="agregarCobroFijo()">+ Cobro Fijo</button>
+              </div>
+              <div id="cobros-fijos-list" class="quick-grid"></div>
+            </div>
 
-          <hr style="margin:10px 0;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <h4 style="margin:0;">⚡ Cobros Fijos / Servicios</h4>
-            <button class="btn btn-primary btn-sm" onclick="agregarCobroFijo()">+ Cobro Fijo</button>
-          </div>
-          <div id="cobros-fijos-list" class="quick-grid"></div>
-
-          <hr style="margin:12px 0;">
-          <h4>🔥 Más Vendidos</h4>
-          <div id="top-products" class="quick-grid"></div>
-        </div>
-
-        <div class="flex-2">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-            <h4 style="margin:0;">🧾 Ticket de Venta Actual</h4>
-            <div style="display:flex; gap:6px;">
-              <button class="btn btn-info btn-sm" onclick="imprimirUltimoComprobante()">🖨️ Reimprimir Último</button>
-              <button class="btn btn-danger btn-sm" onclick="carrito=[]; renderCarrito();">Vaciar</button>
+            <div class="card">
+              <strong>🔥 Más Vendidos</strong>
+              <div id="top-products" class="quick-grid"></div>
             </div>
           </div>
 
-          <div style="background:#f8fafc; padding:8px; border-radius:6px; border:1px solid #e2e8f0; margin-top:8px;">
-            <label style="margin-top:0;">Cliente de la Venta:</label>
-            <select id="sel-cliente-venta" onchange="alCambiarClienteVenta()" style="margin-bottom:3px;"></select>
-            <small id="lbl-cliente-info-venta" style="color:#475569; display:block;"></small>
-          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Carrito de Venta</h3>
 
-          <div style="max-height:310px; overflow-y:auto;">
-            <table id="tbl-cart">
-              <thead>
-                <tr>
-                  <th>Producto / Servicio</th>
-                  <th style="width:125px;">Cantidad</th>
-                  <th style="width:90px;">Subtotal</th>
-                  <th style="width:45px;"></th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-
-          <div class="total-box">
-            <div class="lbl-total" id="lbl-total">Total: S/ 0.00</div>
-            <div class="lbl-vuelto" id="lbl-vuelto">Vuelto: S/ 0.00</div>
-
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
-              <div style="flex:1; min-width:150px;">
-                <label>Método de Pago:</label>
+            <div class="form-row">
+              <div>
+                <label for="sel-cliente-venta">Cliente de la Venta</label>
+                <select id="sel-cliente-venta" onchange="alCambiarClienteVenta()"></select>
+              </div>
+              <div>
+                <label for="pay-mode">Método de Pago</label>
                 <select id="pay-mode" onchange="toggleClienteCredito(this.value)">
                   <option value="Efectivo">Efectivo</option>
                   <option value="Yape">Yape</option>
                   <option value="Plin">Plin</option>
                   <option value="Transferencia">Transferencia</option>
                   <option value="Tarjeta">Tarjeta</option>
-                  <option value="Crédito">Crédito / Fiado</option>
+                  <option value="Crédito">Crédito</option>
                 </select>
               </div>
-              <div style="flex:1; min-width:150px;">
-                <label>Monto Recibido S/:</label>
-                <div style="display:flex; gap:5px;">
-                  <input type="number" id="monto-pagado" step="0.10" placeholder="Exacto" oninput="calcularVuelto()" style="margin:0;">
-                  <button type="button" class="btn btn-info btn-sm" onclick="establecerPagoExacto()">Exacto</button>
-                </div>
+            </div>
+            <div id="lbl-cliente-info-venta" style="font-size:12px; color:#475569; margin-bottom:8px;"></div>
+
+            <div class="table-wrap">
+              <table id="tbl-cart">
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th>Cant.</th>
+                    <th>Subtotal</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+
+            <div class="total-bar">
+              <span id="lbl-total" style="font-size:18px; font-weight:bold;">Total: S/ 0.00</span>
+              <span id="lbl-vuelto" style="font-size:15px; font-weight:bold; color:#198754;">Vuelto: S/ 0.00</span>
+            </div>
+
+            <div class="form-row">
+              <div>
+                <label for="monto-pagado">Monto Pagado (S/)</label>
+                <input type="number" id="monto-pagado" step="0.01" placeholder="0.00" oninput="calcularVuelto()" />
+              </div>
+              <div style="flex:0 0 auto; align-self:flex-end;">
+                <button type="button" class="btn btn-secondary" onclick="establecerPagoExacto()">Pago Exacto</button>
               </div>
             </div>
 
-            <button id="btn-cobrar" class="btn" style="width:100%; margin-top:10px; padding:12px; font-size:15px;" onclick="procesarPago()">Cobrar Venta</button>
+            <div class="form-row" style="margin-top:12px;">
+              <button id="btn-cobrar" class="btn btn-success" style="flex:2 1 180px;" onclick="procesarPago()">Cobrar Venta</button>
+              <button type="button" class="btn btn-info" onclick="imprimirUltimoComprobante()">🖨️ Último Ticket</button>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- SECCIÓN 2: CLIENTES Y CRÉDITOS -->
-    <div id="sec-clientes" class="panel" style="display:none;">
-      <div id="box-cumpleanos-clientes" style="display:none; background:#fff8e1; border:1px solid #ffb300; padding:10px; border-radius:6px; margin-bottom:12px;">
-        <h4 style="margin:0 0 6px 0; color:#e65100;">🎂 Próximos Cumpleaños de Clientes (7 días)</h4>
-        <div id="lista-cumpleanos-clientes"></div>
-      </div>
+      <!-- SECCIÓN 2: CLIENTES Y CRÉDITOS -->
+      <section id="sec-clientes" style="display:none;">
+        <div id="box-cumpleanos-clientes" class="card" style="display:none; background:#fffbeb; border:1px solid #f59e0b;">
+          <strong style="color:#b45309;">🎂 Cumpleaños Próximos (7 días)</strong>
+          <div id="lista-cumpleanos-clientes" style="margin-top:6px; font-size:13px;"></div>
+        </div>
 
-      <div class="layout-grid">
-        <div class="flex-1" id="box-add-client">
-          <h4>➕ Registrar Nuevo Cliente</h4>
-          <label>Nombre Completo:</label>
-          <input type="text" id="cli-nom" placeholder="Ej. Juan Pérez">
-          <label>DNI / RUC:</label>
-          <input type="text" id="cli-dni" placeholder="Ej. 12345678">
-          <label>Teléfono WhatsApp:</label>
-          <div style="display:flex; gap:6px;">
-            <input type="text" id="cli-prefijo" value="+51" style="width:72px; text-align:center;" title="Código de país">
-            <input type="text" id="cli-tel" placeholder="Ej. 987654321" style="flex:1;">
+        <div id="box-add-client" class="card">
+          <h3 style="margin-top:0;">Registrar / Actualizar Cliente</h3>
+          <div class="form-row">
+            <div><label for="cli-nom">Nombre Completo</label><input type="text" id="cli-nom" placeholder="Nombre del cliente" /></div>
+            <div><label for="cli-dni">DNI / RUC</label><input type="text" id="cli-dni" placeholder="8 u 11 dígitos" /></div>
+            <div style="max-width:110px;"><label for="cli-prefijo">Prefijo WA</label><input type="text" id="cli-prefijo" value="+51" /></div>
+            <div><label for="cli-tel">Teléfono / WhatsApp</label><input type="text" id="cli-tel" placeholder="999888777" /></div>
+            <div><label for="cli-cumple">Cumpleaños</label><input type="date" id="cli-cumple" /></div>
+            <div><label for="cli-lim">Límite Crédito (S/)</label><input type="number" id="cli-lim" step="0.01" value="0" /></div>
           </div>
-          <label>Fecha de Cumpleaños:</label>
-          <input type="date" id="cli-cumple">
-          <label>Límite de Crédito S/:</label>
-          <input type="number" id="cli-lim" value="100" step="10">
-          <button class="btn" style="width:100%;" onclick="guardarCliente()">Guardar Cliente</button>
+          <button class="btn btn-primary" onclick="guardarCliente()">Guardar Cliente</button>
         </div>
 
-        <div class="flex-2" style="overflow-x:auto;">
-          <h4>📋 Directorio de Clientes y Estado de Cuenta</h4>
-          <table id="tbl-clientes">
-            <thead>
-              <tr>
-                <th>Cliente</th>
-                <th>WhatsApp</th>
-                <th>Cumpleaños</th>
-                <th>Compras Mes</th>
-                <th>Límite Créd.</th>
-                <th>Deuda Actual</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+        <div class="card">
+          <h3 style="margin-top:0;">Listado de Clientes</h3>
+          <div class="table-wrap">
+            <table id="tbl-clientes">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Teléfono</th>
+                  <th>Cumpleaños</th>
+                  <th>Compras Mes</th>
+                  <th>Límite</th>
+                  <th>Deuda Actual</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- SECCIÓN 3: PRODUCTOS -->
-    <div id="sec-productos" class="panel" style="display:none;">
-      <div class="layout-grid">
-        <div class="flex-1">
-          <h4>➕ Registrar Producto o Nuevo Lote</h4>
-          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; background:#eef5ff; padding:6px; border-radius:4px;">
-            <input type="checkbox" id="chk-id-existente" style="width:auto; margin:0;" onchange="toggleIdExistente(this.checked)">
-            <span>Agregar lote/vencimiento a un ID existente</span>
-          </label>
-
-          <label>ID Producto:</label>
-          <input type="text" id="p-id" readonly style="background:#e9ecef;">
-
-          <label>Código de Barras (o Alias):</label>
-          <input type="text" id="p-barras" placeholder="Escanee o escriba código...">
+      <!-- SECCIÓN 3: PRODUCTOS -->
+      <section id="sec-productos" style="display:none;">
+        <div class="card">
+          <h3 style="margin-top:0;">Registrar Producto o Lote</h3>
+          <div class="form-row">
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="chk-id-existente" style="width:auto;" onchange="toggleIdExistente(this.checked)" />
+              Ingresar lote a un ID de producto existente
+            </label>
+          </div>
+          <div class="form-row">
+            <div><label for="p-id">ID Producto</label><input type="text" id="p-id" readonly style="background:#e9ecef;" /></div>
+            <div><label for="p-barras">Código de Barras</label><input type="text" id="p-barras" placeholder="Opcional" /></div>
+            <div><label for="p-venc">Fecha Vencimiento</label><input type="date" id="p-venc" /></div>
+            <div><label for="p-stock">Stock Lote</label><input type="number" id="p-stock" step="any" value="0" /></div>
+          </div>
 
           <div id="campos-nuevo-prod">
-            <label>Descripción del Producto:</label>
-            <input type="text" id="p-desc" placeholder="Ej. Leche Gloria Azul 400g">
-
-            <div style="display:flex; gap:8px;">
-              <div style="flex:1;">
-                <label>¿A Granel?:</label>
+            <div class="form-row">
+              <div style="flex:2 1 220px;"><label for="p-desc">Descripción</label><input type="text" id="p-desc" placeholder="Nombre del producto" /></div>
+              <div>
+                <label for="p-cat">Categoría</label>
+                <div style="display:flex; gap:6px;">
+                  <select id="p-cat"></select>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="crearNuevaCategoria()" title="Nueva categoría">+</button>
+                </div>
+              </div>
+              <div>
+                <label for="p-agranel">¿A Granel?</label>
                 <select id="p-agranel">
                   <option value="NO">NO</option>
                   <option value="SI">SI</option>
                 </select>
               </div>
-              <div style="flex:1;">
-                <label>Unidad Medida:</label>
-                <input type="text" id="p-unidad" value="unidad">
-              </div>
-              <div style="flex:1;">
-                <label>Unid/Empaque:</label>
-                <input type="number" id="p-empaque" value="1">
-              </div>
             </div>
-
-            <div style="display:flex; gap:8px;">
-              <div style="flex:1;">
-                <label>Costo Unidad S/:</label>
-                <input type="number" id="p-costo" step="0.01" value="0">
-              </div>
-              <div style="flex:1;">
-                <label>Costo Mayor S/:</label>
-                <input type="number" id="p-costomayor" step="0.01" value="0">
-              </div>
+            <div class="form-row">
+              <div><label for="p-unidad">Unidad Medida</label><input type="text" id="p-unidad" value="unidad" /></div>
+              <div><label for="p-empaque">Unidades / Empaque</label><input type="number" id="p-empaque" step="any" value="1" /></div>
+              <div><label for="p-minimo">Stock Mínimo</label><input type="number" id="p-minimo" step="any" value="5" /></div>
             </div>
-
-            <div style="display:flex; gap:8px;">
-              <div style="flex:1;">
-                <label>Precio Venta S/:</label>
-                <input type="number" id="p-precio" step="0.01" value="0">
-              </div>
-              <div style="flex:1;">
-                <label>Precio Mayor S/:</label>
-                <input type="number" id="p-preciomayor" step="0.01" value="0">
-              </div>
-            </div>
-
-            <div style="display:flex; gap:8px; align-items:flex-end;">
-              <div style="flex:2;">
-                <label>Categoría:</label>
-                <select id="p-cat"></select>
-              </div>
-              <div style="flex:1; margin-bottom:8px;">
-                <button type="button" class="btn btn-info" style="width:100%;" onclick="crearNuevaCategoria()">+ Categoría</button>
-              </div>
-            </div>
-
-            <label>Stock Mínimo Alerta:</label>
-            <input type="number" id="p-minimo" value="5">
-          </div>
-
-          <div style="display:flex; gap:8px;">
-            <div style="flex:1;">
-              <label>Stock Inicial Lote:</label>
-              <input type="number" id="p-stock" value="10" step="any">
-            </div>
-            <div style="flex:1;">
-              <label>Fecha Vencimiento:</label>
-              <input type="date" id="p-venc">
+            <div class="form-row">
+              <div><label for="p-costo">Costo Unitario (S/)</label><input type="number" id="p-costo" step="0.01" value="0" /></div>
+              <div><label for="p-costomayor">Costo Mayor (S/)</label><input type="number" id="p-costomayor" step="0.01" value="0" /></div>
+              <div><label for="p-precio">Precio Venta (S/)</label><input type="number" id="p-precio" step="0.01" value="0" /></div>
+              <div><label for="p-preciomayor">Precio Mayor (S/)</label><input type="number" id="p-preciomayor" step="0.01" value="0" /></div>
             </div>
           </div>
 
-          <button class="btn" style="width:100%;" onclick="guardarProducto()">Guardar Producto / Lote</button>
-
-          <hr style="margin:14px 0;">
-          <h4>📥 Carga Masiva por Excel</h4>
-          <button class="btn btn-info btn-sm" style="width:100%; margin-bottom:6px;" onclick="descargarPlantillaExcel()">1. Descargar Plantilla Excel</button>
-          <input type="file" id="file-excel" accept=".xlsx,.xls">
-          <button id="btn-subir-masivo" class="btn btn-purple" style="width:100%;" onclick="procesarExcelMasivo()">2. Subir Archivo Masivo</button>
+          <button class="btn btn-success" onclick="guardarProducto()">Guardar Producto / Lote</button>
         </div>
 
-        <div class="flex-2" style="overflow-x:auto;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <h4 style="margin:0;">📦 Catálogo de Productos</h4>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <select id="filtro-categoria" onchange="renderProductos()" style="width:180px; margin:0; padding:5px;"></select>
-              <button class="btn btn-info btn-sm" onclick="descargarExcelProductos()">📤 Exportar Stock</button>
+        <div class="card">
+          <h3 style="margin-top:0;">Carga Masiva y Exportación Excel</h3>
+          <div class="form-row">
+            <button type="button" class="btn btn-secondary" onclick="descargarPlantillaExcel()">1. Descargar Plantilla</button>
+            <div><input type="file" id="file-excel" accept=".xlsx,.xls,.csv" /></div>
+            <button id="btn-subir-masivo" type="button" class="btn btn-primary" onclick="procesarExcelMasivo()">2. Subir Archivo Masivo</button>
+            <button type="button" class="btn btn-success" onclick="descargarExcelProductos()">📊 Exportar Lotes</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form-row">
+            <div style="max-width:260px;">
+              <label for="filtro-categoria">Filtrar por Categoría</label>
+              <select id="filtro-categoria" onchange="renderProductos()"></select>
             </div>
           </div>
-          <table id="tbl-productos">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Descripción</th>
-                <th>Categoría</th>
-                <th>Precio Venta</th>
-                <th>Stock Total</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+          <div class="table-wrap">
+            <table id="tbl-productos">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Descripción</th>
+                  <th>Categoría</th>
+                  <th>Precio Venta</th>
+                  <th>Stock Total</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- SECCIÓN 4: INVENTARIO / KARDEX -->
-    <div id="sec-inventario" class="panel" style="display:none;">
-      <div class="layout-grid">
-        <div class="flex-1">
-          <h4>🔄 Registrar Movimiento de Stock</h4>
-          <label>Filtrar Lote / Producto:</label>
-          <input type="text" placeholder="Buscar por nombre o ID..." oninput="filtrarMerma(this.value)">
+      <!-- SECCIÓN 4: INVENTARIO / KARDEX -->
+      <section id="sec-inventario" style="display:none;">
+        <div class="card">
+          <h3 style="margin-top:0;">Registrar Movimiento de Inventario</h3>
+          <div class="form-row">
+            <div><label for="txt-buscar-merma">Filtrar Lote</label><input type="text" id="txt-buscar-merma" placeholder="Buscar producto o ID..." oninput="filtrarMerma(this.value)" /></div>
+            <div><label for="sel-merma-prod">Lote Seleccionado</label><select id="sel-merma-prod"></select></div>
+          </div>
+          <div id="lbl-prod-elegido" style="font-size:12px; color:#475569; margin-bottom:8px;"></div>
+          <input type="hidden" id="merma-id-seleccionado" />
+          <input type="hidden" id="merma-venc-seleccionado" />
 
-          <label>Seleccionar Lote:</label>
-          <select id="sel-merma-prod" size="5" style="height:115px;"></select>
-          <input type="hidden" id="merma-id-seleccionado">
-          <input type="hidden" id="merma-venc-seleccionado">
-          <small id="lbl-prod-elegido" style="color:var(--primary); font-weight:bold; display:block; margin-bottom:6px;"></small>
-
-          <label>Tipo de Movimiento:</label>
-          <select id="tipo-mov-inv">
-            <option value="INGRESO">INGRESO (Sumar Stock / Compra)</option>
-            <option value="SALIDA">SALIDA (Merma / Vencido / Consumo)</option>
-            <option value="AJUSTE">AJUSTE (Establecer Stock Exacto)</option>
-          </select>
-
-          <label>Cantidad:</label>
-          <input type="number" id="cant-merma" value="1" step="any" min="0">
-
-          <label>Motivo / Observación:</label>
-          <input type="text" id="motivo-mov-inv" placeholder="Ej. Compra proveedor, producto vencido, conteo físico...">
-
-          <button class="btn btn-primary" style="width:100%;" onclick="registrarMovimientoInventarioWeb()">Registrar Movimiento</button>
-        </div>
-
-        <div class="flex-2" style="overflow-x:auto;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-            <h4 style="margin:0;">📑 Historial de Movimientos (Kardex)</h4>
-            <div style="display:flex; gap:6px;">
-              <select id="filtro-tipo-mov" onchange="renderMovimientosInventario()" style="width:140px; margin:0; padding:5px;">
-                <option value="TODOS">Todos los tipos</option>
+          <div class="form-row">
+            <div>
+              <label for="tipo-mov-inv">Tipo de Movimiento</label>
+              <select id="tipo-mov-inv">
                 <option value="INGRESO">INGRESO</option>
                 <option value="SALIDA">SALIDA</option>
+                <option value="DEVOLUCION">DEVOLUCION</option>
                 <option value="AJUSTE">AJUSTE</option>
+              </select>
+            </div>
+            <div><label for="cant-merma">Cantidad</label><input type="number" id="cant-merma" step="any" value="1" /></div>
+            <div><label for="motivo-mov-inv">Motivo</label><input type="text" id="motivo-mov-inv" placeholder="Ej. Compra, merma, conteo..." /></div>
+          </div>
+          <button class="btn btn-primary" onclick="registrarMovimientoInventarioWeb()">Registrar Movimiento</button>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Kardex de Movimientos</h3>
+          <div class="form-row">
+            <div style="max-width:200px;">
+              <label for="filtro-tipo-mov">Tipo</label>
+              <select id="filtro-tipo-mov" onchange="renderMovimientosInventario()">
+                <option value="TODOS">Todos</option>
+                <option value="INGRESO">INGRESO</option>
+                <option value="SALIDA">SALIDA</option>
                 <option value="DEVOLUCION">DEVOLUCION</option>
                 <option value="REACTIVACION">REACTIVACION</option>
+                <option value="AJUSTE">AJUSTE</option>
               </select>
-              <input type="text" id="filtro-txt-mov" placeholder="Buscar producto o motivo..." oninput="renderMovimientosInventario()" style="width:190px; margin:0; padding:5px;">
+            </div>
+            <div style="max-width:280px;">
+              <label for="filtro-txt-mov">Buscar en Kardex</label>
+              <input type="text" id="filtro-txt-mov" placeholder="Producto, ID o motivo..." oninput="renderMovimientosInventario()" />
             </div>
           </div>
-          <table id="tbl-mov-inv">
-            <thead>
-              <tr>
-                <th>Fecha/Hora</th>
-                <th>Tipo</th>
-                <th>Producto</th>
-                <th>Vencimiento</th>
-                <th>Cant.</th>
-                <th>Motivo</th>
-                <th>Usuario</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- SECCIÓN 5: GASTOS -->
-    <div id="sec-gastos" class="panel" style="display:none;">
-      <div class="layout-grid">
-        <div class="flex-1" id="box-add-gasto">
-          <h4>💸 Registrar Nuevo Gasto</h4>
-          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin-bottom:6px;">
-            <input type="checkbox" id="chk-gasto-ahora" checked style="width:auto; margin:0;" onchange="toggleFechaHoraGasto(this.checked)">
-            <span>Usar fecha y hora actual automáticamente</span>
-          </label>
-
-          <div style="display:flex; gap:8px;">
-            <div style="flex:1;">
-              <label>Fecha:</label>
-              <input type="date" id="gasto-fecha" readonly style="background:#e9ecef;">
-            </div>
-            <div style="flex:1;">
-              <label>Hora:</label>
-              <input type="time" id="gasto-hora" readonly style="background:#e9ecef;">
-            </div>
+          <div class="table-wrap">
+            <table id="tbl-mov-inv">
+              <thead>
+                <tr>
+                  <th>Fecha / Hora</th>
+                  <th>Tipo</th>
+                  <th>Producto</th>
+                  <th>Vencimiento</th>
+                  <th>Cantidad</th>
+                  <th>Motivo</th>
+                  <th>Usuario</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
           </div>
+        </div>
+      </section>
 
-          <label>Categoría del Gasto:</label>
-          <select id="gasto-cat">
-            <option value="Mercadería / Proveedores">Mercadería / Proveedores</option>
-            <option value="Servicios (Luz, Agua, Internet)">Servicios (Luz, Agua, Internet)</option>
-            <option value="Alquiler">Alquiler</option>
-            <option value="Personal / Sueldos">Personal / Sueldos</option>
-            <option value="Transporte / Movilidad">Transporte / Movilidad</option>
-            <option value="Limpieza / Mantenimiento">Limpieza / Mantenimiento</option>
-            <option value="Otros">Otros</option>
-          </select>
-
-          <label>Descripción del Gasto:</label>
-          <input type="text" id="gasto-desc" placeholder="Ej. Pago recibo de luz o compra bolsas">
-
-          <label>Importe S/:</label>
-          <input type="number" id="gasto-importe" step="0.10" placeholder="0.00">
-
-          <label>Método de Pago:</label>
-          <select id="gasto-metodo">
-            <option value="Efectivo">Efectivo (Descuenta de Caja)</option>
-            <option value="Yape">Yape</option>
-            <option value="Plin">Plin</option>
-            <option value="Transferencia">Transferencia</option>
-          </select>
-
-          <label>Número de Comprobante (Boleta/Factura/Recibo):</label>
-          <input type="text" id="gasto-comprobante" placeholder="Ej. B001-00452">
-
-          <label>Observaciones:</label>
-          <textarea id="gasto-obs" rows="2" placeholder="Notas adicionales opcionales..."></textarea>
-
-          <button class="btn btn-danger" style="width:100%;" onclick="guardarGasto()">Guardar Gasto</button>
+      <!-- SECCIÓN 5: GASTOS -->
+      <section id="sec-gastos" style="display:none;">
+        <div id="box-add-gasto" class="card">
+          <h3 style="margin-top:0;">Registrar Gasto</h3>
+          <div class="form-row">
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="chk-gasto-ahora" checked style="width:auto;" onchange="toggleFechaHoraGasto(this.checked)" />
+              Usar fecha y hora actual automáticamente
+            </label>
+          </div>
+          <div class="form-row">
+            <div><label for="gasto-fecha">Fecha</label><input type="date" id="gasto-fecha" readonly style="background:#e9ecef;" /></div>
+            <div><label for="gasto-hora">Hora</label><input type="time" id="gasto-hora" readonly style="background:#e9ecef;" /></div>
+            <div>
+              <label for="gasto-cat">Categoría</label>
+              <select id="gasto-cat">
+                <option value="Servicios">Servicios (Luz, Agua, Internet)</option>
+                <option value="Mercadería">Mercadería / Proveedores</option>
+                <option value="Limpieza y Insumos">Limpieza y Insumos</option>
+                <option value="Transporte">Transporte / Movilidad</option>
+                <option value="Personal">Personal</option>
+                <option value="Otros">Otros</option>
+              </select>
+            </div>
+            <div><label for="gasto-importe">Importe (S/)</label><input type="number" id="gasto-importe" step="0.01" placeholder="0.00" /></div>
+          </div>
+          <div class="form-row">
+            <div style="flex:2 1 240px;"><label for="gasto-desc">Descripción</label><input type="text" id="gasto-desc" placeholder="Detalle del gasto" /></div>
+            <div>
+              <label for="gasto-metodo">Método de Pago</label>
+              <select id="gasto-metodo">
+                <option value="Efectivo">Efectivo</option>
+                <option value="Yape">Yape</option>
+                <option value="Plin">Plin</option>
+                <option value="Transferencia">Transferencia</option>
+                <option value="Tarjeta">Tarjeta</option>
+              </select>
+            </div>
+            <div><label for="gasto-comprobante">N° Comprobante</label><input type="text" id="gasto-comprobante" placeholder="Opcional" /></div>
+          </div>
+          <div class="form-row">
+            <div><label for="gasto-obs">Observaciones</label><input type="text" id="gasto-obs" placeholder="Opcional" /></div>
+          </div>
+          <button class="btn btn-primary" onclick="guardarGasto()">Guardar Gasto</button>
         </div>
 
-        <div class="flex-2" style="overflow-x:auto;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <h4 style="margin:0;">Historial de Gastos Activos en Caja (Pre-Corte Z)</h4>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <select id="filtro-gastos-vista" onchange="renderGastos()" style="width:210px; margin:0; padding:5px;">
-                <option value="ACTIVOS_CAJA">Solo Gastos Activos (Gastos)</option>
-                <option value="TODOS_CONSOLIDADOS">Todos (Incluye Archivados G_YYYY_MM)</option>
+        <div class="card">
+          <div class="form-row" style="justify-content:space-between;">
+            <h3 style="margin:0;">Registro de Gastos</h3>
+            <div style="max-width:240px;">
+              <select id="filtro-gastos-vista" onchange="renderGastos()">
+                <option value="ACTIVOS_CAJA">Activos en Caja (Gastos)</option>
+                <option value="TODOS">Todos (incluye históricos G_YYYY_MM)</option>
               </select>
             </div>
           </div>
-          <small style="color:#555; display:block; margin-bottom:6px;">
-            * Al ejecutar un <b>Corte Z</b>, los gastos correspondientes se archivan en la hoja mensual <b>G_YYYY_MM</b> y salen de la vista activa de caja para evitar duplicar descuentos.
-          </small>
-          <table id="tbl-gastos">
-            <thead>
-              <tr>
-                <th>Fecha/Hora</th>
-                <th>Categoría</th>
-                <th>Descripción</th>
-                <th>Importe</th>
-                <th>Método</th>
-                <th>Comprobante</th>
-                <th>Hoja / Obs.</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- SECCIÓN 6: HISTORIAL DE VENTAS (ADMIN) -->
-    <div id="sec-historialVentas" class="panel" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <h4 style="margin:0;">🧾 Registro General de Ventas (Reimpresión, Verificador de Duplicados, Anulación y Reactivación)</h4>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button id="btn-abrir-verificador-hist" class="btn btn-warning btn-sm" onclick="abrirModalVerificadorDuplicados()">🔎 Verificador de Duplicados</button>
-          <input type="date" id="filtro-ventas-fecha" onchange="renderHistorialVentasAdmin()" style="width:155px; margin:0; padding:5px;">
-          <input type="text" id="filtro-ventas-txt" placeholder="Buscar ID, producto, cliente, cajero..." oninput="renderHistorialVentasAdmin()" style="width:210px; margin:0; padding:5px;">
-          <button class="btn btn-info btn-sm" onclick="document.getElementById('filtro-ventas-fecha').value=''; document.getElementById('filtro-ventas-txt').value=''; renderHistorialVentasAdmin();">Limpiar Filtros</button>
-        </div>
-      </div>
-
-      <div id="banner-duplicados-hist" class="dup-summary-bar" style="display:none;">
-        <div>
-          <strong style="color:#9a3412;">⚠️ Se detectaron líneas/productos duplicados o posibles duplicidades por horario:</strong>
-          <div id="texto-resumen-duplicados-hist" style="font-size:12.5px; color:#7c2d12; margin-top:2px;"></div>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-warning btn-sm" onclick="abrirModalVerificadorDuplicados()">🔎 Abrir Verificador y Depurador</button>
-        </div>
-      </div>
-
-      <div style="overflow-x:auto;">
-        <table id="tbl-historial-ventas">
-          <thead>
-            <tr>
-              <th>ID Venta</th>
-              <th>Fecha / Hora</th>
-              <th>Cliente</th>
-              <th>Detalle Productos</th>
-              <th>Total</th>
-              <th>Método</th>
-              <th>Cajero</th>
-              <th>Origen</th>
-              <th>Acciones Admin</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- SECCIÓN 7: CORTE Z / X -->
-    <div id="sec-corte" class="panel" style="display:none;">
-      <div class="layout-grid">
-        <div class="flex-1" id="box-corte-admin">
-          <h4>Control de Cajas y Turnos</h4>
-          <label>Monto de Caja Inicial S/:</label>
-          <input type="number" id="corte-inicial" readonly style="background:#e9ecef;">
-          <label>Efectivo Físico Declarado en Caja S/:</label>
-          <input type="number" id="corte-efectivo" placeholder="Ej. 450.00">
-
-          <div id="box-corte-fecha-admin" style="display:none; background:#fff3cd; border:1px solid #ffeeba; padding:8px; border-radius:4px; margin-top:8px;">
-            <label style="font-weight:bold; font-size:12px; color:#856404;">📅 Fecha específica para Corte Z (Admin - Opcional):</label>
-            <input type="date" id="corte-fecha-especifica" style="margin-bottom:2px;">
-            <small style="color:#856404; display:block;">Si se indica fecha, consulta ventas de <b>V_YYYY_MM</b> / <b>Ventas</b> y gastos de <b>G_YYYY_MM</b> / <b>Gastos</b> para esa fecha. Si se deja vacío, toma las ventas y gastos pendientes en caja y los archiva en <b>V_YYYY_MM</b> y <b>G_YYYY_MM</b>.</small>
-          </div>
-
-          <p style="font-size:12px; color:#555; margin:6px 0;">
-            * El cuadre de efectivo descuenta automáticamente los gastos pagados en <b>Efectivo</b>, excluye ventas anuladas y archiva los gastos en la hoja mensual <b>G_YYYY_MM</b> al ejecutar Corte Z.
-          </p>
-
-          <div style="display:flex; gap:10px; margin-top:10px;">
-            <button class="btn btn-info" style="flex:1;" onclick="ejecutarCorte('CORTE_X')">Ejecutar Corte X (Turno)</button>
-            <button class="btn btn-danger" style="flex:1;" onclick="ejecutarCorte('CORTE_Z')">Ejecutar Corte Z (Día)</button>
+          <div class="table-wrap" style="margin-top:10px;">
+            <table id="tbl-gastos">
+              <thead>
+                <tr>
+                  <th>Fecha / Hora</th>
+                  <th>Categoría</th>
+                  <th>Descripción</th>
+                  <th>Importe</th>
+                  <th>Método</th>
+                  <th>Comprobante</th>
+                  <th>Estado / Hoja</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
           </div>
         </div>
-        <div class="flex-2" style="overflow-x:auto;">
-          <h4>Historial de Cortes (X y Z)</h4>
-          <table id="tbl-cortes">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Tipo</th>
-                <th>Fecha</th>
-                <th>Cajero</th>
-                <th>Efectivo</th>
-                <th>Gastos Ef.</th>
-                <th>Yape</th>
-                <th>Plin</th>
-                <th>Dif.</th>
-                <th id="th-corte-accion" style="display:none;">Admin</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+      </section>
+
+      <!-- SECCIÓN 6: HISTORIAL VENTAS Y DEPURACIÓN DE DUPLICADOS -->
+      <section id="sec-historialVentas" style="display:none;">
+        <div class="card" style="border-left:5px solid #dc3545;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <strong id="lbl-alerta-duplicados" style="color:#b91c1c;">✅ Sin duplicados detectados</strong>
+              <div style="font-size:12px; color:#475569;">Auditoría automática de ventas repetidas por mismo ID o misma firma/producto.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-warning btn-sm" onclick="togglePanelDuplicados()">🔍 Revisar Duplicados</button>
+              <button id="btn-depurar-todos-dup" type="button" class="btn btn-danger btn-sm" style="display:none;" onclick="depurarTodosLosDuplicados()">🧹 Depurar Todo el Exceso Automáticamente</button>
+            </div>
+          </div>
+
+          <div id="panel-duplicados" style="display:none; margin-top:12px;">
+            <div class="table-wrap">
+              <table id="tbl-duplicados">
+                <thead>
+                  <tr>
+                    <th>Tipo</th>
+                    <th>Detalle / Venta</th>
+                    <th>Cant. Total / Exceso</th>
+                    <th>Monto Exceso</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
         </div>
-      </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Historial de Ventas</h3>
+          <div class="form-row">
+            <div style="max-width:210px;">
+              <label for="filtro-ventas-fecha">Filtrar por Fecha</label>
+              <input type="date" id="filtro-ventas-fecha" onchange="renderHistorialVentasAdmin()" />
+            </div>
+            <div style="max-width:300px;">
+              <label for="filtro-ventas-txt">Buscar ID, Cliente, Cajero o Producto</label>
+              <input type="text" id="filtro-ventas-txt" placeholder="Buscar..." oninput="renderHistorialVentasAdmin()" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="tbl-historial-ventas">
+              <thead>
+                <tr>
+                  <th>ID Venta</th>
+                  <th>Fecha</th>
+                  <th>Cliente</th>
+                  <th>Items</th>
+                  <th>Total</th>
+                  <th>Método</th>
+                  <th>Cajero</th>
+                  <th>Origen</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 7: CORTES X / Z -->
+      <section id="sec-corte" style="display:none;">
+        <div id="box-corte-admin" class="card">
+          <h3 style="margin-top:0;">Arqueo y Cierre de Caja (Cortes X / Z)</h3>
+          <div class="form-row">
+            <div><label for="corte-inicial">Monto Inicial (S/)</label><input type="number" id="corte-inicial" step="0.01" readonly style="background:#e9ecef;" /></div>
+            <div><label for="corte-efectivo">Efectivo Físico Declarado (S/)</label><input type="number" id="corte-efectivo" step="0.01" value="0.00" /></div>
+            <div id="box-corte-fecha-admin" style="display:none;">
+              <label for="corte-fecha-especifica">Fecha Específica (Solo Admin)</label>
+              <input type="date" id="corte-fecha-especifica" />
+            </div>
+          </div>
+          <div class="form-row">
+            <button class="btn btn-info" onclick="ejecutarCorte('CORTE_X')">Ejecutar Corte X (Turno)</button>
+            <button class="btn btn-danger" onclick="ejecutarCorte('CORTE_Z')">Ejecutar Corte Z (Cierre Diario)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Historial de Cortes</h3>
+          <div class="table-wrap">
+            <table id="tbl-cortes">
+              <thead>
+                <tr>
+                  <th>ID Corte</th>
+                  <th>Tipo</th>
+                  <th>Fecha</th>
+                  <th>Cajero</th>
+                  <th>Efectivo Sist.</th>
+                  <th>Gastos Ef.</th>
+                  <th>Yape</th>
+                  <th>Plin</th>
+                  <th>Diferencia</th>
+                  <th id="th-corte-accion" style="display:none;">Acción</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 
-  <!-- MODAL VERIFICADOR Y DEPURADOR DE VENTAS DUPLICADAS (ADMIN) -->
-  <div id="modal-duplicados" class="modal">
-    <div class="modal-content modal-lg">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <h3 style="margin:0;">🔎 Verificador y Depurador de Duplicidad por Producto (ID_Producto)</h3>
-        <button class="btn btn-danger btn-sm" onclick="cerrarModalVerificadorDuplicados()">Cerrar X</button>
+  <!-- MODAL DETALLE DE CLIENTE -->
+  <div id="modal-detalle-cliente" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <h3 id="titulo-detalle-cliente" style="margin:0;">Historial de Cliente</h3>
+        <button class="btn btn-danger btn-sm" onclick="cerrarDetalleCliente()">✕ Cerrar</button>
       </div>
-      <p style="font-size:13px; color:#4b5563; margin:8px 0;">
-        Revisa línea por producto (<b>ID_Producto</b>): una venta puede tener distintos <b>ID_Producto</b> bajo el mismo <b>ID_Venta</b>, pero si repite el mismo <b>ID_Producto</b> en el mismo <b>ID_Venta</b> se marca como duplicado, y si aparece el mismo <b>ID_Producto</b> con distinto <b>ID_Venta</b> en el mismo horario se alerta como <b>posible duplicidad por horario</b>. También puedes reactivar ventas anuladas por error.
-      </p>
-
-      <div id="resumen-verificador-dup" style="background:#f8fafc; border:1px solid #cbd5e1; padding:10px; border-radius:6px; margin-bottom:10px; font-size:13px;"></div>
-
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
-        <select id="filtro-tipo-dup" onchange="renderTablaDuplicados()" style="width:280px; margin:0; padding:6px;">
-          <option value="TODOS">Todos los grupos sospechosos</option>
-          <option value="MISMO_ID">Mismo ID_Venta + mismo ID_Producto</option>
-          <option value="DISTINTO_ID">Distinto ID_Venta + mismo ID_Producto (mismo horario)</option>
-        </select>
-        <button id="btn-depurar-todos-dup" class="btn btn-danger btn-sm" onclick="depurarTodosLosDuplicados()">🧹 Depurar Todo el Exceso Automáticamente</button>
-        <button class="btn btn-info btn-sm" onclick="cargarDatosBD(false).then(() => renderTablaDuplicados())">🔄 Re-escanear BD</button>
+      <div id="resumen-detalle-cliente" style="margin:10px 0; font-size:13px; background:#f8fafc; padding:8px 10px; border-radius:6px;"></div>
+      <div class="form-row">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="mostrarSubTabDetalle('compras')">🛒 Compras</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="mostrarSubTabDetalle('creditos')">💳 Movimientos Crédito</button>
+        <button id="btn-modal-wa-total" type="button" class="btn btn-wa btn-sm">📲 WA Deuda Total</button>
+        <button id="btn-modal-wa-detalle" type="button" class="btn btn-wa-dark btn-sm">🧾 WA Detalle Deuda</button>
       </div>
-
-      <div style="max-height:380px; overflow-y:auto;">
+      <div id="subtab-detalle-compras" class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Tipo Detección</th>
-              <th>IDs / Horario</th>
-              <th>Producto (ID_Producto)</th>
-              <th>Detalle Línea</th>
-              <th>Repeticiones</th>
-              <th>Impacto Exceso</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-verificador-dup"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL COLA DE VENTAS OFFLINE / BAJA SEÑAL -->
-  <div id="modal-offline" class="modal">
-    <div class="modal-content modal-lg">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">📡 Ventas en Caché (Pendientes de Regularizar)</h3>
-        <button class="btn btn-danger btn-sm" onclick="cerrarModalColaOffline()">Cerrar X</button>
-      </div>
-      <p style="font-size:13px; color:#555;">
-        Cuando la señal de internet es débil o se interrumpe, las ventas se guardan de forma segura en este dispositivo con un código único anti-duplicados.
-      </p>
-      <div style="display:flex; gap:8px; margin-bottom:10px;">
-        <button id="btn-sincronizar-todo" class="btn" onclick="sincronizarColaOffline(true)">🔄 Sincronizar Pendientes Ahora</button>
-      </div>
-      <div style="max-height:320px; overflow-y:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>ID Transacción</th>
-              <th>Fecha / Hora</th>
-              <th>Cliente</th>
+              <th>Fecha</th>
+              <th>Descripción</th>
+              <th>Cant.</th>
+              <th>P. Unit.</th>
               <th>Total</th>
               <th>Método</th>
-              <th>Estado / Error</th>
-              <th>Acciones</th>
             </tr>
           </thead>
-          <tbody id="tbody-cola-offline"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL DETALLE DE COMPRAS Y DEUDA POR CLIENTE -->
-  <div id="modal-detalle-cliente" class="modal">
-    <div class="modal-content modal-lg">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-        <h3 id="titulo-detalle-cliente" style="margin:0;">Detalle de Cliente</h3>
-        <div style="display:flex; gap:6px;">
-          <button id="btn-modal-wa-total" class="btn btn-wa btn-sm">📲 WA Deuda Total</button>
-          <button id="btn-modal-wa-detalle" class="btn btn-wa-dark btn-sm">🧾 WA Detalle Deuda</button>
-          <button class="btn btn-danger btn-sm" onclick="cerrarDetalleCliente()">Cerrar X</button>
-        </div>
-      </div>
-      <div id="resumen-detalle-cliente" style="background:#f8f9fa; padding:10px; border-radius:5px; margin:10px 0; font-size:13px;"></div>
-      <div style="display:flex; gap:8px; margin-bottom:8px;">
-        <button class="btn btn-info btn-sm" onclick="mostrarSubTabDetalle('compras')">🛒 Historial de Compras por Fecha</button>
-        <button class="btn btn-warning btn-sm" onclick="mostrarSubTabDetalle('creditos')">💳 Movimientos de Crédito / Abonos</button>
-      </div>
-      <div id="subtab-detalle-compras" style="max-height:340px; overflow-y:auto;">
-        <table>
-          <thead><tr><th>Fecha</th><th>Producto</th><th>Cant.</th><th>P. Unit</th><th>Total</th><th>Método</th></tr></thead>
           <tbody id="tbody-detalle-compras"></tbody>
         </table>
       </div>
-      <div id="subtab-detalle-creditos" style="display:none; max-height:340px; overflow-y:auto;">
+      <div id="subtab-detalle-creditos" class="table-wrap" style="display:none;">
         <table>
-          <thead><tr><th>Fecha</th><th>Detalle</th><th>Monto</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Detalle</th>
+              <th>Monto</th>
+            </tr>
+          </thead>
           <tbody id="tbody-detalle-creditos"></tbody>
         </table>
       </div>
     </div>
   </div>
 
-  <!-- MODAL CONFIGURACION NEGOCIO, USUARIOS Y SUNAT -->
-  <div id="modal-sunat" class="modal">
-    <div class="modal-content modal-lg">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">⚙️ Administración del Sistema, Usuarios y SUNAT</h3>
-        <button class="btn btn-danger btn-sm" onclick="cerrarConfigSunat()">Cerrar X</button>
+  <!-- MODAL CONFIGURACIÓN ADMIN / SUNAT / USUARIOS -->
+  <div id="modal-sunat" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <h3 style="margin:0;">⚙️ Administración, SUNAT y Usuarios</h3>
+        <button class="btn btn-danger btn-sm" onclick="cerrarConfigSunat()">✕ Cerrar</button>
       </div>
-
-      <div style="display:flex; gap:8px; margin:12px 0; border-bottom:1px solid #ddd; padding-bottom:8px;">
-        <button class="btn btn-info btn-sm" onclick="cambiarSubTabAdmin('negocio')">🏢 Negocio y SUNAT</button>
-        <button class="btn btn-purple btn-sm" onclick="cambiarSubTabAdmin('usuarios')">👥 Gestión de Usuarios</button>
+      <div class="form-row" style="margin-top:10px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="cambiarSubTabAdmin('negocio')">🏪 Negocio y SUNAT</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="cambiarSubTabAdmin('usuarios')">👤 Usuarios</button>
       </div>
 
       <div id="admin-sub-negocio">
-        <label>Nombre del Negocio (Web y Comprobantes):</label>
-        <input type="text" id="sunat-nombre" placeholder="Ej. Minimarket POS Pro">
-        <label>Nombre por defecto para Cliente de Paso:</label>
-        <input type="text" id="sunat-cliente-paso" placeholder="Ej. Cliente de Paso o Público General">
-        <label>RUC de la Empresa:</label>
-        <input type="text" id="sunat-ruc" placeholder="Ej. 20123456789">
-        <label>Dirección del Local (Impresión):</label>
-        <input type="text" id="sunat-direccion" placeholder="Ej. Av. Principal 123 - Lima">
-        <hr style="margin:12px 0;">
-        <label>Usuario Secundario SOL:</label>
-        <input type="text" id="sunat-user" placeholder="USUARIO01">
-        <label>Clave SOL:</label>
-        <input type="password" id="sunat-pass" placeholder="••••••••">
-        <label>Token / API Key (Proveedor OSE/PSE):</label>
-        <input type="text" id="sunat-token" placeholder="Token API...">
-        <div style="display:flex; gap:10px; margin-top:15px;">
-          <button class="btn" style="flex:1;" onclick="guardarConfigSunat()">Guardar Configuración</button>
-          <button class="btn btn-danger" style="flex:1;" onclick="cerrarConfigSunat()">Cancelar</button>
+        <div class="form-row">
+          <div><label for="sunat-nombre">Nombre del Negocio</label><input type="text" id="sunat-nombre" /></div>
+          <div><label for="sunat-cliente-paso">Etiqueta Cliente de Paso</label><input type="text" id="sunat-cliente-paso" /></div>
+          <div><label for="sunat-ruc">RUC</label><input type="text" id="sunat-ruc" /></div>
         </div>
+        <div class="form-row">
+          <div><label for="sunat-direccion">Dirección</label><input type="text" id="sunat-direccion" /></div>
+          <div><label for="sunat-user">Usuario SOL</label><input type="text" id="sunat-user" /></div>
+          <div><label for="sunat-pass">Clave SOL</label><input type="password" id="sunat-pass" /></div>
+        </div>
+        <div class="form-row">
+          <div><label for="sunat-token">Token API Facturación</label><input type="text" id="sunat-token" /></div>
+        </div>
+        <button class="btn btn-success" onclick="guardarConfigSunat()">Guardar Configuración</button>
       </div>
 
       <div id="admin-sub-usuarios" style="display:none;">
-        <div style="background:#f8f9fa; padding:10px; border-radius:5px; border:1px solid #ddd; margin-bottom:10px;">
-          <h4 style="margin:0 0 8px 0;">➕ Crear Nuevo Usuario</h4>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <div style="flex:1; min-width:140px;">
-              <label>Usuario:</label>
-              <input type="text" id="new-user-name" placeholder="Ej. cajero2">
-            </div>
-            <div style="flex:1; min-width:140px;">
-              <label>Contraseña:</label>
-              <input type="text" id="new-user-pass" placeholder="Ej. 1234">
-            </div>
-            <div style="flex:1; min-width:150px;">
-              <label>Perfil / Rol:</label>
-              <select id="new-user-rol">
-                <option value="Usuario">Usuario (Cajero)</option>
-                <option value="Administrador">Administrador</option>
-                <option value="Espectador">Espectador (Solo lectura)</option>
-              </select>
-            </div>
+        <div class="form-row">
+          <div><label for="new-user-name">Nuevo Usuario</label><input type="text" id="new-user-name" placeholder="Ej. cajero2" /></div>
+          <div><label for="new-user-pass">Contraseña</label><input type="password" id="new-user-pass" placeholder="Clave" /></div>
+          <div>
+            <label for="new-user-rol">Rol</label>
+            <select id="new-user-rol">
+              <option value="Usuario">Usuario</option>
+              <option value="Espectador">Espectador</option>
+              <option value="Administrador">Administrador</option>
+            </select>
           </div>
-          <button class="btn" style="width:100%; margin-top:8px;" onclick="crearNuevoUsuario()">Guardar Nuevo Usuario</button>
+          <div style="flex:0 0 auto; align-self:flex-end;">
+            <button type="button" class="btn btn-primary" onclick="crearNuevoUsuario()">Crear Usuario</button>
+          </div>
         </div>
-
-        <h4>Usuarios Registrados</h4>
-        <div style="max-height:240px; overflow-y:auto;">
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Usuario</th>
-                <th>Perfil / Rol</th>
+                <th>Rol</th>
                 <th>Estado</th>
                 <th>Acciones</th>
               </tr>
@@ -729,8 +966,14 @@
     </div>
   </div>
 
+  <div id="toast-impresion"></div>
+  <div id="bday-dock"></div>
+
   <script>
-    const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbxXpMgPYWmvduihcH37oU80-tdP9qik7QaDChQeG2xZt6lcsk9A8xI5dH4XREJE_Oq1Yw/exec";
+    // ========================================================================
+    // CONFIGURACIÓN Y ESTADO GLOBAL
+    // ========================================================================
+    const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbz-PE5kL61sM6X6g8zY0Q1a2B3c4D5e6F7g8H9i0J1k2L3m4N5o6P7q8R9s0T1u2V3w4X5y6Z/exec";
 
     const CATEGORIAS_BASE = [
       "Abarrotes", "Aseo", "Avon", "Bebidas", "Bocaditos",
@@ -750,17 +993,6 @@
     let usuariosLista = [];
     let historialVentasLista = [];
     let movimientosInventarioLista = [];
-    let carrito = [];
-    let usuarioActual = null;
-    let montoCajaInicial = 100.00;
-    let html5QrCode = null;
-    let ultimaVentaRegistrada = null;
-    let cumpleanosDescartados = new Set();
-    let procesandoVentaLock = false;
-    let sincronizandoCola = false;
-    let gruposDuplicadosDetectados = [];
-    let pestanaActivaActual = "ventas";
-    const pestanasRenderizadas = new Set();
 
     let sunatConfig = {
       nombreNegocio: "Minimarket POS Pro",
@@ -772,263 +1004,202 @@
       tokenApi: ""
     };
 
-    const STORAGE_KEY_COLA_VENTAS = "pos_cola_ventas_pendientes_v1";
+    let carrito = [];
+    let usuarioActual = null;
+    let montoCajaInicial = 0;
+    let ultimaVentaRegistrada = null;
+    let html5QrCode = null;
+    let pestanaActivaActual = "ventas";
+    let pestanasRenderizadas = new Set();
+    let procesandoVentaLock = false;
+    let gruposDuplicadosDetectados = [];
+    const cumpleanosDescartados = new Set();
+
+    // --- COLA OFFLINE ---
+    const CLAVE_COLA_OFFLINE = "pos_cola_ventas_pendientes_v1";
     let colaVentasPendientes = [];
+    let sincronizandoCola = false;
 
     function cargarColaOffline() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY_COLA_VENTAS);
-        colaVentasPendientes = raw ? JSON.parse(raw) : [];
-        if (!Array.isArray(colaVentasPendientes)) colaVentasPendientes = [];
+        const raw = localStorage.getItem(CLAVE_COLA_OFFLINE);
+        colaVentasPendientes = raw ? (JSON.parse(raw) || []) : [];
       } catch (e) {
         colaVentasPendientes = [];
       }
-      actualizarBadgeOffline();
+      actualizarBadgeColaOffline();
     }
 
     function guardarColaOffline() {
       try {
-        localStorage.setItem(STORAGE_KEY_COLA_VENTAS, JSON.stringify(colaVentasPendientes));
+        localStorage.setItem(CLAVE_COLA_OFFLINE, JSON.stringify(colaVentasPendientes));
       } catch (e) {}
-      actualizarBadgeOffline();
+      actualizarBadgeColaOffline();
     }
 
-    function actualizarBadgeOffline() {
-      const btn = document.getElementById("btn-offline-queue");
-      if (!btn) return;
-      const count = colaVentasPendientes.length;
-      btn.innerText = `📡 Pendientes: ${count}`;
-      if (count > 0) btn.classList.add("has-pending");
-      else btn.classList.remove("has-pending");
-    }
-
-    function abrirModalColaOffline() {
-      renderTablaColaOffline();
-      document.getElementById("modal-offline").style.display = "block";
-    }
-
-    function cerrarModalColaOffline() {
-      document.getElementById("modal-offline").style.display = "none";
-    }
-
-    function renderTablaColaOffline() {
-      const tbody = document.getElementById("tbody-cola-offline");
-      if (!tbody) return;
-      if (colaVentasPendientes.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#28a745; font-weight:bold;">✅ Todas las ventas están sincronizadas con el servidor.</td></tr>`;
-        return;
+    function actualizarBadgeColaOffline() {
+      const badge = document.getElementById("badge-offline-cola");
+      const btnSync = document.getElementById("btn-sync-offline");
+      const cant = colaVentasPendientes.length;
+      if (badge) {
+        if (cant > 0) {
+          badge.style.display = "inline-block";
+          badge.innerText = `⚠️ ${cant} venta(s) pendiente(s) de sincronizar`;
+        } else {
+          badge.style.display = "none";
+        }
       }
-      const html = colaVentasPendientes.map((v, idx) => `
-        <tr>
-          <td><b>${v.idVenta}</b></td>
-          <td>${v.fechaTexto}</td>
-          <td>${v.clienteNombre}</td>
-          <td><b>S/ ${Number(v.total).toFixed(2)}</b></td>
-          <td>${v.metodoPago}</td>
-          <td style="color:#d97706; font-size:12px;">${v.ultimoError || "En espera de señal"}</td>
-          <td>
-            <button class="btn btn-info btn-sm" onclick="reimprimirDesdeCola(${idx})">🖨️</button>
-            <button class="btn btn-danger btn-sm" onclick="eliminarDeColaOffline(${idx})" title="Descartar si ya fue ingresada manualmente">✕</button>
-          </td>
-        </tr>`).join("");
-      tbody.innerHTML = html;
+      if (btnSync) {
+        btnSync.style.display = cant > 0 ? "inline-flex" : "none";
+      }
     }
 
-    function reimprimirDesdeCola(idx) {
-      const v = colaVentasPendientes[idx];
-      if (!v) return;
-      ultimaVentaRegistrada = {
-        idVenta: v.idVenta,
-        items: v.items,
-        total: v.total,
-        montoPagado: v.montoPagado,
-        vuelto: v.vuelto,
-        cajero: v.cajero,
-        metodoPago: v.metodoPago,
-        clienteNombre: v.clienteNombre,
-        clienteDni: v.clienteDni,
-        fecha: v.fechaTexto
-      };
-      imprimirUltimoComprobante();
-    }
-
-    function eliminarDeColaOffline(idx) {
-      if (!confirm("¿Seguro que deseas quitar esta venta pendiente de la caché local? Hazlo solo si ya verificaste que está registrada en Google Sheets.")) return;
-      colaVentasPendientes.splice(idx, 1);
-      guardarColaOffline();
-      renderTablaColaOffline();
-    }
-
-    async function sincronizarColaOffline(mostrarFeedback = false) {
-      if (sincronizandoCola) return;
-      if (colaVentasPendientes.length === 0) {
-        if (mostrarFeedback) mostrarToastImpresion("✅ No hay ventas pendientes por sincronizar.", "success", 2500);
+    async function sincronizarColaOffline(mostrarAviso = false) {
+      if (sincronizandoCola || colaVentasPendientes.length === 0) return;
+      if (!navigator.onLine) {
+        if (mostrarAviso) alert("Aún no hay conexión a internet.");
         return;
       }
 
       sincronizandoCola = true;
-      const btnSync = document.getElementById("btn-sincronizar-todo");
-      if (btnSync) { btnSync.disabled = true; btnSync.innerText = "⏳ Sincronizando..."; }
+      mostrarToastImpresion(`🔄 Sincronizando ${colaVentasPendientes.length} venta(s) pendiente(s)...`, "info", 0);
 
-      let sincronizadas = 0;
       const restantes = [];
+      let sincronizadas = 0;
 
       for (let i = 0; i < colaVentasPendientes.length; i++) {
-        const ventaPend = colaVentasPendientes[i];
+        const vta = colaVentasPendientes[i];
         try {
-          const res = await enviarServidorConTimeout("registrarVenta", ventaPend, 12000);
+          const res = await enviarServidorConTimeout("registrarVenta", vta, 12000);
           if (res && res.status === "SUCCESS") {
             sincronizadas++;
           } else {
-            ventaPend.ultimoError = (res && res.message) ? res.message : "Sin respuesta del servidor";
-            restantes.push(ventaPend);
+            restantes.push(vta);
           }
         } catch (err) {
-          ventaPend.ultimoError = "Señal débil / Sin internet";
-          restantes.push(ventaPend);
+          restantes.push(vta);
         }
       }
 
       colaVentasPendientes = restantes;
       guardarColaOffline();
-      renderTablaColaOffline();
       sincronizandoCola = false;
-      if (btnSync) { btnSync.disabled = false; btnSync.innerText = "🔄 Sincronizar Pendientes Ahora"; }
 
       if (sincronizadas > 0) {
-        mostrarToastImpresion(`✅ ${sincronizadas} venta(s) regularizadas correctamente.`, "success", 3500);
+        mostrarToastImpresion(`✅ Se sincronizaron ${sincronizadas} venta(s) pendientes.`, "success", 3500);
         await cargarDatosBD(false);
-      } else if (mostrarFeedback) {
-        mostrarToastImpresion("⚠️ Aún no hay conexión estable para regularizar.", "error", 3500);
+        if (mostrarAviso) alert(`¡Sincronización completada! ${sincronizadas} venta(s) subidas.`);
+      } else if (mostrarAviso) {
+        mostrarToastImpresion("⚠️ No se pudieron sincronizar las ventas aún.", "error", 3500);
       }
     }
 
     window.addEventListener("online", () => {
-      if (colaVentasPendientes.length > 0) sincronizarColaOffline(true);
+      if (colaVentasPendientes.length > 0 && usuarioActual) {
+        sincronizarColaOffline(false);
+      }
     });
 
     cargarColaOffline();
 
-    // --- VERIFICADOR Y DEPURADOR DE DUPLICIDAD ---
-    function extraerClaveIdProducto(it) {
-      const idRaw = String(it.id || it.idProducto || "").trim();
-      if (idRaw) return idRaw;
-      return "DESC:" + normalizarTexto(it.descripcion || "");
+    // --- DETECCIÓN Y DEPURACIÓN DE DUPLICADOS ---
+    function esHojaPrincipalVentas(hojaOrigen) {
+      return String(hojaOrigen || "").trim().toUpperCase() === "VENTAS";
     }
 
-    function obtenerVentanaHorarioMinutos(v) {
-      if (v.timestamp && Number(v.timestamp) > 0) {
-        return Math.floor(Number(v.timestamp) / 60000);
-      }
-      const fStr = String(v.fecha || "");
-      const m = fStr.match(/(\d{1,2}:\d{2})/);
-      return `${v.fechaIsoDia || fStr}|${m ? m[1] : ""}`;
-    }
-
-    function detectarGruposDuplicadosVentas() {
-      const activas = (historialVentasLista || []).filter(v => String(v.estado || "ACTIVA").toUpperCase() !== "ANULADA");
+    function detectarDuplicadosEnHistorial() {
       const grupos = [];
-      const lineasPorVenta = [];
+      const activas = historialVentasLista.filter(v => String(v.estado || "ACTIVA").toUpperCase() !== "ANULADA");
 
+      // 1. Mismo ID en hoja principal Ventas
+      const porIdPrincipal = new Map();
       activas.forEach(v => {
-        const idClean = String(v.idVenta || "").trim();
-        if (!idClean) return;
-        const itemsArr = Array.isArray(v.items) ? v.items : [];
-        if (itemsArr.length > 0) {
-          itemsArr.forEach((it, idxLinea) => {
-            const idProd = extraerClaveIdProducto(it);
-            const cant = Number(it.cantidad || 0);
-            const subtotalLinea = (it.total !== undefined && it.total !== null)
-              ? Number(it.total)
-              : Number((cant * Number(it.precioUnitario || 0)).toFixed(2));
-            lineasPorVenta.push({
-              venta: v,
-              idVenta: idClean,
-              idProducto: idProd,
-              descripcion: String(it.descripcion || idProd).trim(),
-              cantidad: cant,
-              subtotalLinea,
-              idxLinea,
-              horarioKey: obtenerVentanaHorarioMinutos(v)
-            });
-          });
-        } else {
-          lineasPorVenta.push({
-            venta: v,
-            idVenta: idClean,
-            idProducto: "RESUMEN:" + normalizarTexto(v.resumenItems || idClean),
-            descripcion: String(v.resumenItems || "Venta").trim(),
-            cantidad: 1,
-            subtotalLinea: Number(v.total || 0),
-            idxLinea: 0,
-            horarioKey: obtenerVentanaHorarioMinutos(v)
-          });
-        }
+        if (!esHojaPrincipalVentas(v.hojaOrigen)) return;
+        const key = String(v.idVenta || "").trim();
+        if (!key) return;
+        if (!porIdPrincipal.has(key)) porIdPrincipal.set(key, []);
+        porIdPrincipal.get(key).push(v);
       });
 
-      const porVentaYProducto = new Map();
-      lineasPorVenta.forEach(ln => {
-        const key = `${ln.idVenta}||${ln.idProducto}`;
-        if (!porVentaYProducto.has(key)) porVentaYProducto.set(key, []);
-        porVentaYProducto.get(key).push(ln);
-      });
-
-      porVentaYProducto.forEach((lista, key) => {
+      porIdPrincipal.forEach((lista, idVenta) => {
         if (lista.length > 1) {
-          const ordenadas = [...lista].sort((a, b) => (a.venta.timestamp || 0) - (b.venta.timestamp || 0) || a.idxLinea - b.idxLinea);
-          const conservar = ordenadas[0];
-          const exceso = ordenadas.slice(1);
-          const montoExceso = exceso.reduce((s, x) => s + Number(x.subtotalLinea || 0), 0);
+          const orden = [...lista].sort((a, b) => (a.rowIndex || 0) - (b.rowIndex || 0));
+          const conservar = orden[0];
+          const exceso = orden.slice(1);
+          const montoExceso = exceso.reduce((s, x) => s + Number(x.total || 0), 0);
+          const cantExceso = exceso.reduce((s, x) => s + (Array.isArray(x.items) ? x.items.reduce((acc, it) => acc + Number(it.cantidad || 0), 0) : 1), 0);
           grupos.push({
-            idGrupo: "MISMO_VP-" + key.replace(/[^a-zA-Z0-9_-]/g, "_"),
             tipo: "MISMO_ID",
-            etiquetaTipo: `Mismo ID_Venta + ID_Producto (x${lista.length})`,
-            idVentaPrincipal: conservar.idVenta,
-            idsInvolucrados: [conservar.idVenta],
-            idProducto: conservar.idProducto,
-            productoLabel: `${conservar.descripcion} (${conservar.idProducto})`,
-            horarioTexto: conservar.venta.fecha || "-",
-            detalle: `${conservar.cantidad}x ${conservar.descripcion} | Cliente: ${conservar.venta.clienteNombre || "Cliente de Paso"}`,
-            totalUnitario: Number(conservar.subtotalLinea || 0),
-            repeticiones: lista.length,
-            excesoCantidad: exceso.length,
+            idVenta: idVenta,
+            idProducto: "",
+            conservar,
+            exceso,
+            excesoCantidad: cantExceso,
             montoExceso,
-            conservar: conservar.venta,
-            exceso: exceso.map(x => x.venta)
+            detalle: `${idVenta} repetido ${lista.length} veces en Ventas (${conservar.clienteNombre || "Cliente de Paso"})`
           });
         }
       });
 
-      const porProductoYHorario = new Map();
-      lineasPorVenta.forEach(ln => {
-        const key = `${ln.idProducto}||${ln.horarioKey}`;
-        if (!porProductoYHorario.has(key)) porProductoYHorario.set(key, []);
-        porProductoYHorario.get(key).push(ln);
+      // 2. Mismo producto repetido en la misma venta (hoja principal Ventas)
+      activas.forEach(v => {
+        if (!esHojaPrincipalVentas(v.hojaOrigen)) return;
+        if (!Array.isArray(v.items) || v.items.length < 2) return;
+        const mapaProd = new Map();
+        v.items.forEach(it => {
+          const kProd = String(it.id || it.idProducto || ("DESC:" + normalizarTexto(it.descripcion || ""))).trim();
+          if (!mapaProd.has(kProd)) mapaProd.set(kProd, []);
+          mapaProd.get(kProd).push(it);
+        });
+        mapaProd.forEach((listaIt, kProd) => {
+          if (listaIt.length > 1) {
+            const excesoItems = listaIt.slice(1);
+            const cantExceso = excesoItems.reduce((s, it) => s + Number(it.cantidad || 0), 0);
+            const montoExceso = excesoItems.reduce((s, it) => s + Number(it.total || ((Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0))), 0);
+            grupos.push({
+              tipo: "MISMO_ID",
+              idVenta: v.idVenta,
+              idProducto: kProd,
+              conservar: v,
+              exceso: excesoItems,
+              excesoCantidad: cantExceso,
+              montoExceso,
+              detalle: `Producto duplicado en venta ${v.idVenta}: ${listaIt[0].descripcion}`
+            });
+          }
+        });
       });
 
-      porProductoYHorario.forEach((lista) => {
-        const idsDistintos = Array.from(new Set(lista.map(x => x.idVenta).filter(Boolean)));
-        if (lista.length > 1 && idsDistintos.length > 1) {
-          const ordenadas = [...lista].sort((a, b) => (a.venta.timestamp || 0) - (b.venta.timestamp || 0));
-          const conservar = ordenadas[0];
-          const exceso = ordenadas.slice(1);
-          const montoExceso = exceso.reduce((s, x) => s + Number(x.subtotalLinea || 0), 0);
+      // 3. Misma firma de venta con distinto ID en el mismo minuto y hoja principal Ventas
+      const porFirma = new Map();
+      activas.forEach(v => {
+        if (!esHojaPrincipalVentas(v.hojaOrigen)) return;
+        const dt = new Date(v.timestamp || 0);
+        const minutoBucket = isNaN(dt.getTime()) || v.timestamp === 0
+          ? String(v.fecha || "").slice(0, 16)
+          : `${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()} ${dt.getHours()}:${dt.getMinutes()}`;
+        const firma = `${minutoBucket}|${normalizarTexto(v.clienteNombre)}|${Number(v.total || 0).toFixed(2)}|${normalizarTexto(v.metodoPago)}|${normalizarTexto(v.resumenItems)}`;
+        if (!porFirma.has(firma)) porFirma.set(firma, []);
+        porFirma.get(firma).push(v);
+      });
+
+      porFirma.forEach(lista => {
+        const idsUnicos = new Set(lista.map(x => x.idVenta));
+        if (lista.length > 1 && idsUnicos.size > 1) {
+          const orden = [...lista].sort((a, b) => (a.rowIndex || 0) - (b.rowIndex || 0));
+          const conservar = orden[0];
+          const exceso = orden.slice(1);
+          const montoExceso = exceso.reduce((s, x) => s + Number(x.total || 0), 0);
+          const cantExceso = exceso.reduce((s, x) => s + (Array.isArray(x.items) ? x.items.reduce((acc, it) => acc + Number(it.cantidad || 0), 0) : 1), 0);
           grupos.push({
-            idGrupo: "HORA_P-" + idsDistintos.join("_") + "-" + String(conservar.idProducto).replace(/[^a-zA-Z0-9_-]/g, "_"),
             tipo: "DISTINTO_ID",
-            etiquetaTipo: `Distinto ID + Mismo ID_Producto / Horario (x${lista.length})`,
-            idVentaPrincipal: conservar.idVenta,
-            idsInvolucrados: idsDistintos,
-            idProducto: conservar.idProducto,
-            productoLabel: `${conservar.descripcion} (${conservar.idProducto})`,
-            horarioTexto: conservar.venta.fecha || "-",
-            detalle: `${conservar.cantidad}x ${conservar.descripcion} | Horario: ${conservar.venta.fecha || "-"}`,
-            totalUnitario: Number(conservar.subtotalLinea || 0),
-            repeticiones: lista.length,
-            excesoCantidad: exceso.length,
+            idVenta: conservar.idVenta,
+            idProducto: "",
+            conservar,
+            exceso,
+            excesoCantidad: cantExceso,
             montoExceso,
-            conservar: conservar.venta,
-            exceso: exceso.map(x => x.venta)
+            detalle: `Venta duplicada con distinto ID (${orden.map(x => x.idVenta).join(", ")}) — ${conservar.resumenItems || conservar.clienteNombre}`
           });
         }
       });
@@ -1037,123 +1208,68 @@
     }
 
     function actualizarIndicadoresDuplicados() {
+      gruposDuplicadosDetectados = detectarDuplicadosEnHistorial();
+      const lbl = document.getElementById("lbl-alerta-duplicados");
+      const btnAll = document.getElementById("btn-depurar-todos-dup");
       const esAdmin = usuarioActual && usuarioActual.rol === "Administrador";
-      gruposDuplicadosDetectados = esAdmin ? detectarGruposDuplicadosVentas() : [];
 
-      const btnTop = document.getElementById("btn-dup-alert");
-      const btnHist = document.getElementById("btn-abrir-verificador-hist");
-      const bannerHist = document.getElementById("banner-duplicados-hist");
-      const textoBanner = document.getElementById("texto-resumen-duplicados-hist");
-
-      const totalGrupos = gruposDuplicadosDetectados.length;
-      const totalExcesoMonto = gruposDuplicadosDetectados.reduce((s, g) => s + Number(g.montoExceso || 0), 0);
-
-      if (btnTop) {
-        if (!esAdmin) {
-          btnTop.style.display = "none";
-        } else {
-          btnTop.style.display = "inline-block";
-          btnTop.innerText = `🔎 Duplicados: ${totalGrupos}`;
-          if (totalGrupos > 0) btnTop.classList.add("has-dups");
-          else btnTop.classList.remove("has-dups");
-        }
-      }
-
-      if (btnHist) {
-        btnHist.innerText = totalGrupos > 0
-          ? `🔎 Verificador de Duplicados (${totalGrupos})`
-          : `🔎 Verificador de Duplicados`;
-      }
-
-      if (bannerHist && textoBanner) {
-        if (esAdmin && totalGrupos > 0) {
-          bannerHist.style.display = "flex";
-          const cntMismo = gruposDuplicadosDetectados.filter(g => g.tipo === "MISMO_ID").length;
-          const cntDistinto = gruposDuplicadosDetectados.filter(g => g.tipo === "DISTINTO_ID").length;
-          textoBanner.innerHTML =
-            `Alertas por producto/horario: <b>${totalGrupos}</b> (${cntMismo} mismo ID_Venta + ID_Producto y ${cntDistinto} distinto ID_Venta en mismo horario) | ` +
-            `Impacto estimado: <b style="color:#b91c1c;">S/ ${totalExcesoMonto.toFixed(2)}</b>.`;
-        } else {
-          bannerHist.style.display = "none";
-        }
+      if (!lbl) return;
+      if (gruposDuplicadosDetectados.length > 0) {
+        const totalExceso = gruposDuplicadosDetectados.reduce((s, g) => s + Number(g.montoExceso || 0), 0);
+        lbl.innerHTML = `🚨 Se detectaron <b>${gruposDuplicadosDetectados.length}</b> grupo(s) de ventas duplicadas (Exceso estimado: <b>S/ ${totalExceso.toFixed(2)}</b>)`;
+        if (btnAll) btnAll.style.display = esAdmin ? "inline-flex" : "none";
+      } else {
+        lbl.innerHTML = `✅ Sin duplicados detectados en el historial activo`;
+        if (btnAll) btnAll.style.display = "none";
       }
     }
 
-    function abrirModalVerificadorDuplicados() {
-      if (!usuarioActual || usuarioActual.rol !== "Administrador") {
-        return alert("Acceso restringido solo al Administrador.");
-      }
-      actualizarIndicadoresDuplicados();
-      renderTablaDuplicados();
-      document.getElementById("modal-duplicados").style.display = "block";
-    }
-
-    function cerrarModalVerificadorDuplicados() {
-      document.getElementById("modal-duplicados").style.display = "none";
+    function togglePanelDuplicados() {
+      const panel = document.getElementById("panel-duplicados");
+      if (!panel) return;
+      const mostrar = panel.style.display === "none";
+      panel.style.display = mostrar ? "block" : "none";
+      if (mostrar) renderTablaDuplicados();
     }
 
     function renderTablaDuplicados() {
-      const tbody = document.getElementById("tbody-verificador-dup");
-      const resumenBox = document.getElementById("resumen-verificador-dup");
-      if (!tbody || !resumenBox) return;
-
-      const filtro = document.getElementById("filtro-tipo-dup") ? document.getElementById("filtro-tipo-dup").value : "TODOS";
-      const visibles = gruposDuplicadosDetectados.filter(g => filtro === "TODOS" || g.tipo === filtro);
-
-      const montoTotalExceso = visibles.reduce((s, g) => s + Number(g.montoExceso || 0), 0);
-      resumenBox.innerHTML =
-        `<b>Grupos mostrados:</b> ${visibles.length} &nbsp;|&nbsp; ` +
-        `<b>Líneas/copias excedentes:</b> ${visibles.reduce((s, g) => s + g.excesoCantidad, 0)} &nbsp;|&nbsp; ` +
-        `<b>Monto duplicado estimado:</b> <span style="color:#dc2626; font-weight:800;">S/ ${montoTotalExceso.toFixed(2)}</span>`;
-
-      if (visibles.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#15803d; font-weight:bold;">✅ No se detectaron duplicidades por producto/horario en este filtro.</td></tr>`;
+      const tbody = document.querySelector("#tbl-duplicados tbody");
+      if (!tbody) return;
+      gruposDuplicadosDetectados = detectarDuplicadosEnHistorial();
+      if (gruposDuplicadosDetectados.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No hay duplicados detectados.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = visibles.map(g => {
-        const badgeClass = g.tipo === "MISMO_ID" ? "badge-dup-id" : "badge-dup-clone";
-        const idsTxt = g.idsInvolucrados.join("<br>");
-        const idExcesoPrimero = (g.exceso && g.exceso[0]) ? g.exceso[0].idVenta : g.idVentaPrincipal;
-        return `
-          <tr>
-            <td><span class="${badgeClass}">${g.etiquetaTipo}</span></td>
-            <td style="font-size:12px;"><b>${idsTxt}</b><br><small style="color:#6b7280;">${g.horarioTexto}</small></td>
-            <td><b>${g.productoLabel}</b></td>
-            <td style="font-size:12px;">${g.detalle || "-"}<br><small>Línea: S/ ${g.totalUnitario.toFixed(2)}</small></td>
-            <td><b>x${g.repeticiones}</b> <small>(${g.excesoCantidad} exceso)</small></td>
-            <td style="color:#dc2626; font-weight:700;">-S/ ${g.montoExceso.toFixed(2)}</td>
-            <td>
-              <div class="action-stack">
-                <button class="btn btn-danger btn-sm" onclick="depurarGrupoDuplicado('${g.idGrupo.replace(/'/g, "\\'")}')">🧹 Depurar</button>
-                <button class="btn btn-success btn-sm" onclick="reactivarVentaAdmin('${String(idExcesoPrimero).replace(/'/g, "\\'")}')">♻️ Reactivar</button>
-              </div>
-            </td>
-          </tr>`;
-      }).join("");
+      tbody.innerHTML = gruposDuplicadosDetectados.map((g, idx) => `
+        <tr>
+          <td><b>${g.tipo}</b></td>
+          <td>${g.detalle}</td>
+          <td>Exceso: <b>${Number(g.excesoCantidad || 0)}</b></td>
+          <td style="color:#dc3545; font-weight:bold;">S/ ${Number(g.montoExceso || 0).toFixed(2)}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="depurarGrupoDuplicado(${idx})">🧹 Depurar Exceso</button></td>
+        </tr>`).join("");
     }
 
-    async function depurarGrupoDuplicado(idGrupo) {
+    async function depurarGrupoDuplicado(idx) {
       if (!usuarioActual || usuarioActual.rol !== "Administrador") {
         return alert("Solo el Administrador puede depurar ventas duplicadas.");
       }
-      const grupo = gruposDuplicadosDetectados.find(g => g.idGrupo === idGrupo);
+      const grupo = gruposDuplicadosDetectados[idx];
       if (!grupo) return;
 
-      const msg =
-        `⚠️ ¿Confirmas depurar esta alerta de duplicidad por producto?\n\n` +
-        `• Tipo: ${grupo.etiquetaTipo}\n` +
-        `• Producto (ID_Producto): ${grupo.productoLabel}\n` +
-        `• IDs: ${grupo.idsInvolucrados.join(", ")}\n` +
-        `• Se conservará 1 registro válido y se ajustará/depurará el exceso por S/ ${grupo.montoExceso.toFixed(2)} (stock, crédito y caja).`;
+      if (!confirm(
+        `¿Confirmas depurar el exceso de este grupo duplicado?\n\n` +
+        `${grupo.detalle}\n` +
+        `Monto excedente a revertir: S/ ${Number(grupo.montoExceso || 0).toFixed(2)}`
+      )) return;
 
-      if (!confirm(msg)) return;
-
-      mostrarToastImpresion("⏳ Depurando duplicado y ajustando stock/crédito/caja...", "info", 0);
-
+      mostrarToastImpresion("⏳ Depurando duplicado y restaurando stock/crédito...", "info", 0);
       const res = await enviarServidor("depurarDuplicadoVenta", {
         tipo: grupo.tipo,
         idVentaConservar: grupo.conservar.idVenta,
+        hojaOrigenConservar: grupo.conservar.hojaOrigen || "",
+        rowIndexConservar: grupo.conservar.rowIndex || 0,
         idProducto: grupo.idProducto,
         idsExceso: grupo.tipo === "DISTINTO_ID" ? grupo.exceso.map(x => x.idVenta) : [],
         excesoCantidad: grupo.excesoCantidad,
@@ -1184,9 +1300,7 @@
         `⚠️ ¿Deseas depurar TODOS los ${gruposDuplicadosDetectados.length} grupo(s) detectados?\n\n` +
         `Monto total excedente: S/ ${totalExceso.toFixed(2)}.\n` +
         `Se restaurará stock, crédito y caja.`
-      )) {
-        return;
-      }
+      )) return;
 
       const btnAll = document.getElementById("btn-depurar-todos-dup");
       if (btnAll) { btnAll.disabled = true; btnAll.innerText = "⏳ Depurando..."; }
@@ -1196,6 +1310,8 @@
         const res = await enviarServidor("depurarDuplicadoVenta", {
           tipo: grupo.tipo,
           idVentaConservar: grupo.conservar.idVenta,
+          hojaOrigenConservar: grupo.conservar.hojaOrigen || "",
+          rowIndexConservar: grupo.conservar.rowIndex || 0,
           idProducto: grupo.idProducto,
           idsExceso: grupo.tipo === "DISTINTO_ID" ? grupo.exceso.map(x => x.idVenta) : [],
           excesoCantidad: grupo.excesoCantidad,
@@ -1432,10 +1548,9 @@
 
     cargarConfigLocal();
 
-    // --- CARGA RÁPIDA DE DATOS CON RENDERIZADO DIFERIDO POR PESTAÑA ---
     async function cargarDatosBD(mostrarAviso = false) {
       try {
-        const res = await fetch(URL_SCRIPT + "?action=obtenerTodo");
+        const res = await fetch(URL_SCRIPT + "?action=obtenerTodo&_t=" + Date.now());
         const data = await res.json();
         if (data && data.status === "SUCCESS") {
           productos = data.productos || [];
@@ -1480,7 +1595,6 @@
     }
 
     function renderizarPestana(sec) {
-      if (pestanasRenderizadas.has(sec)) return;
       pestanasRenderizadas.add(sec);
 
       switch (sec) {
@@ -1595,7 +1709,7 @@
         return JSON.parse(textPost);
       } catch (errPost) {
         try {
-          const urlGet = `${URL_SCRIPT}?action=guardar&data=${encodeURIComponent(JSON.stringify({ accion, payload }))}`;
+          const urlGet = `${URL_SCRIPT}?action=guardar&data=${encodeURIComponent(JSON.stringify({ accion, payload }))}&_t=${Date.now()}`;
           const resGet = await fetch(urlGet, { signal: controller.signal });
           clearTimeout(timer);
           return await resGet.json();
@@ -1656,7 +1770,7 @@
       let rolValidado = "Usuario";
 
       try {
-        const urlLogin = `${URL_SCRIPT}?action=login&usuario=${encodeURIComponent(u)}&clave=${encodeURIComponent(p)}`;
+        const urlLogin = `${URL_SCRIPT}?action=login&usuario=${encodeURIComponent(u)}&clave=${encodeURIComponent(p)}&_t=${Date.now()}`;
         const res = await fetch(urlLogin);
         const data = await res.json();
 
@@ -1817,7 +1931,6 @@
       }
     }
 
-    // --- NAVEGACIÓN RÁPIDA ENTRE PESTAÑAS ---
     function verTab(sec, btn) {
       if (pestanaActivaActual === sec) return;
       pestanaActivaActual = sec;
@@ -2731,7 +2844,7 @@
       mostrarSubTabDetalle("compras");
 
       try {
-        const res = await fetch(`${URL_SCRIPT}?action=historialCliente&nombre=${encodeURIComponent(nombreCliente)}`);
+        const res = await fetch(`${URL_SCRIPT}?action=historialCliente&nombre=${encodeURIComponent(nombreCliente)}&_t=${Date.now()}`);
         const data = await res.json();
         if (data && data.status === "SUCCESS") {
           const tbCompras = document.getElementById("tbody-detalle-compras");
@@ -2909,7 +3022,7 @@
       const filtradas = historialVentasLista.filter(v => {
         if (fechaFiltro && v.fechaIsoDia !== fechaFiltro) return false;
         if (txtFiltro) {
-          const blob = `${v.idVenta} ${v.clienteNombre} ${v.cajero} ${v.metodoPago} ${v.resumenItems}`.toLowerCase();
+          const blob = `${v.idVenta} ${v.clienteNombre} ${v.cajero} ${v.metodoPago} ${v.resumenItems} ${v.estado || ""}`.toLowerCase();
           if (!blob.includes(txtFiltro)) return false;
         }
         return true;
@@ -2921,32 +3034,39 @@
       }
 
       tbody.innerHTML = filtradas.map(v => {
-        const esAnulada = v.estado === "ANULADA";
+        const esAnulada = String(v.estado || "ACTIVA").toUpperCase() === "ANULADA";
         const estiloFila = esAnulada ? "background:#f8d7da; color:#721c24;" : "";
         const textoPrincipalEstilo = esAnulada ? "text-decoration:line-through;" : "";
-        const idEsc = String(v.idVenta).replace(/'/g, "\\'");
-        const btnReimp = `<button class="btn btn-info btn-sm" onclick="reimprimirVentaHistorial('${idEsc}')">🖨️ Reimprimir</button>`;
+        const idEsc = String(v.idVenta || "").replace(/'/g, "\\'");
+        const hojaEsc = String(v.hojaOrigen || "").replace(/'/g, "\\'");
+        const filaNum = Number(v.rowIndex) || 0;
+
+        const btnReimp = `<button class="btn btn-info btn-sm" onclick="reimprimirVentaHistorial('${idEsc}', '${hojaEsc}', ${filaNum})">🖨️ Reimprimir</button>`;
         const btnEstadoAccion = esAnulada
-          ? `<button class="btn btn-success btn-sm" onclick="reactivarVentaAdmin('${idEsc}')">♻️ Reactivar</button>`
-          : `<button class="btn btn-danger btn-sm" onclick="anularVentaAdmin('${idEsc}')">🗑️ Anular</button>`;
+          ? `<button class="btn btn-success btn-sm" onclick="reactivarVentaAdmin('${idEsc}', '${hojaEsc}', ${filaNum})">♻️ Reactivar</button>`
+          : `<button class="btn btn-danger btn-sm" onclick="anularVentaAdmin('${idEsc}', '${hojaEsc}', ${filaNum})">🗑️ Anular</button>`;
 
         return `
           <tr style="${estiloFila}">
-            <td style="${textoPrincipalEstilo}"><b>${v.idVenta}</b></td>
+            <td style="${textoPrincipalEstilo}"><b>${v.idVenta}</b>${esAnulada ? ' <span style="font-size:10px; font-weight:bold; color:#b91c1c;">[ANULADA]</span>' : ''}</td>
             <td style="${textoPrincipalEstilo}">${v.fecha}</td>
             <td style="${textoPrincipalEstilo}">${v.clienteNombre}</td>
             <td style="font-size:12px; ${textoPrincipalEstilo}">${v.resumenItems}</td>
             <td style="${textoPrincipalEstilo}"><b>S/ ${Number(v.total).toFixed(2)}</b></td>
             <td style="${textoPrincipalEstilo}">${v.metodoPago}</td>
             <td style="${textoPrincipalEstilo}">${v.cajero}</td>
-            <td><small>${v.hojaOrigen}</small></td>
+            <td><small>${v.hojaOrigen || ""}${filaNum ? " #" + filaNum : ""}</small></td>
             <td><div class="action-stack">${btnReimp}${btnEstadoAccion}</div></td>
           </tr>`;
       }).join("");
     }
 
-    function reimprimirVentaHistorial(idVenta) {
-      const v = historialVentasLista.find(item => item.idVenta === idVenta);
+    function reimprimirVentaHistorial(idVenta, hojaOrigen = "", rowIndex = 0) {
+      const v = historialVentasLista.find(item =>
+        String(item.idVenta) === String(idVenta) &&
+        (!hojaOrigen || !rowIndex || (String(item.hojaOrigen) === String(hojaOrigen) && Number(item.rowIndex) === Number(rowIndex)))
+      ) || historialVentasLista.find(item => String(item.idVenta) === String(idVenta));
+
       if (!v) return alert("Venta no encontrada.");
       ultimaVentaRegistrada = {
         idVenta: v.idVenta,
@@ -2963,12 +3083,17 @@
       imprimirUltimoComprobante();
     }
 
-    async function anularVentaAdmin(idVenta) {
+    async function anularVentaAdmin(idVenta, hojaOrigen = "", rowIndex = 0) {
       if (!usuarioActual || usuarioActual.rol !== "Administrador") return alert("Solo el Administrador puede anular ventas.");
-      if (!confirm(`⚠️ ¿Seguro que deseas ANULAR la venta ${idVenta}?\n\nEsta acción:\n• Devolverá el stock a los productos afectados.\n• Descontará la deuda si fue venta a Crédito.\n• Excluirá el monto del Corte Z.\n• Registrará la devolución en el Kardex.`)) return;
+      if (!confirm(`⚠️ ¿Seguro que deseas ANULAR la línea/venta ${idVenta}${rowIndex ? " (fila #" + rowIndex + ")" : ""}?\n\nEsta acción:\n• Devolverá el stock a los productos afectados.\n• Descontará la deuda si fue venta a Crédito.\n• Excluirá el monto del Corte Z.\n• Registrará la devolución en el Kardex.`)) return;
 
       mostrarToastImpresion(`⏳ Anulando venta ${idVenta} y restaurando trazabilidad...`, "info", 0);
-      const res = await enviarServidor("anularVenta", { idVenta, usuario: usuarioActual.usuario });
+      const res = await enviarServidor("anularVenta", {
+        idVenta,
+        hojaOrigen,
+        rowIndex: Number(rowIndex) || 0,
+        usuario: usuarioActual.usuario
+      });
 
       if (res && res.status === "SUCCESS") {
         mostrarToastImpresion(`✅ Venta ${idVenta} anulada correctamente.`, "success", 3500);
@@ -2980,12 +3105,17 @@
       }
     }
 
-    async function reactivarVentaAdmin(idVenta) {
+    async function reactivarVentaAdmin(idVenta, hojaOrigen = "", rowIndex = 0) {
       if (!usuarioActual || usuarioActual.rol !== "Administrador") return alert("Solo el Administrador puede reactivar ventas.");
-      if (!confirm(`♻️ ¿Seguro que deseas REACTIVAR la venta ${idVenta}?\n\nEsta acción reparará la trazabilidad:\n• Volverá a descontar el stock en lotes/productos y registrará REACTIVACION en Kardex.\n• Restaurará las compras del mes y la deuda si fue a Crédito.\n• Volverá a incluirla en los cálculos de caja/Corte Z.`)) return;
+      if (!confirm(`♻️ ¿Seguro que deseas REACTIVAR la línea/venta ${idVenta}${rowIndex ? " (fila #" + rowIndex + ")" : ""}?\n\nEsta acción reparará la trazabilidad:\n• Volverá a descontar el stock en lotes/productos y registrará REACTIVACION en Kardex.\n• Restaurará las compras del mes y la deuda si fue a Crédito.\n• Volverá a incluirla en los cálculos de caja/Corte Z.`)) return;
 
       mostrarToastImpresion(`⏳ Reactivando venta ${idVenta} y restaurando stock/crédito/caja...`, "info", 0);
-      const res = await enviarServidor("reactivarVenta", { idVenta, usuario: usuarioActual.usuario });
+      const res = await enviarServidor("reactivarVenta", {
+        idVenta,
+        hojaOrigen,
+        rowIndex: Number(rowIndex) || 0,
+        usuario: usuarioActual.usuario
+      });
 
       if (res && res.status === "SUCCESS") {
         mostrarToastImpresion(`✅ Venta ${idVenta} reactivada correctamente.`, "success", 3500);
