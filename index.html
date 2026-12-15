@@ -279,7 +279,7 @@
       font-weight: bold;
       color: #fff;
     }
-    .mov-INGRESO, .mov-DEVOLUCION { background: var(--success); }
+    .mov-INGRESO, .mov-DEVOLUCION, .mov-REACTIVACION { background: var(--success); }
     .mov-SALIDA { background: var(--danger); }
     .mov-AJUSTE { background: var(--warning); color: #000; }
 
@@ -316,6 +316,12 @@
       flex-wrap: wrap;
       gap: 10px;
     }
+    .action-stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
 
     /* MODALES */
     .modal {
@@ -338,7 +344,7 @@
       max-width: 560px;
       box-shadow: 0 8px 25px rgba(0,0,0,0.25);
     }
-    .modal-lg { max-width: 960px; }
+    .modal-lg { max-width: 980px; }
 
     /* TOASTS Y CUMPLEAÑOS */
     #toast-impresion {
@@ -728,6 +734,7 @@
                 <option value="SALIDA">SALIDA</option>
                 <option value="AJUSTE">AJUSTE</option>
                 <option value="DEVOLUCION">DEVOLUCION</option>
+                <option value="REACTIVACION">REACTIVACION</option>
               </select>
               <input type="text" id="filtro-txt-mov" placeholder="Buscar producto o motivo..." oninput="renderMovimientosInventario()" style="width:190px; margin:0; padding:5px;">
             </div>
@@ -839,18 +846,18 @@
     <!-- SECCIÓN 6: HISTORIAL DE VENTAS (ADMIN) -->
     <div id="sec-historialVentas" class="panel" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <h4 style="margin:0;">🧾 Registro General de Ventas (Reimpresión, Verificador de Duplicados y Anulación)</h4>
+        <h4 style="margin:0;">🧾 Registro General de Ventas (Reimpresión, Verificador de Duplicados, Anulación y Reactivación)</h4>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button id="btn-abrir-verificador-hist" class="btn btn-warning btn-sm" onclick="abrirModalVerificadorDuplicados()">🔎 Verificador de Duplicados</button>
           <input type="date" id="filtro-ventas-fecha" onchange="renderHistorialVentasAdmin()" style="width:155px; margin:0; padding:5px;">
-          <input type="text" id="filtro-ventas-txt" placeholder="Buscar ID, cliente, cajero..." oninput="renderHistorialVentasAdmin()" style="width:210px; margin:0; padding:5px;">
+          <input type="text" id="filtro-ventas-txt" placeholder="Buscar ID, producto, cliente, cajero..." oninput="renderHistorialVentasAdmin()" style="width:210px; margin:0; padding:5px;">
           <button class="btn btn-info btn-sm" onclick="document.getElementById('filtro-ventas-fecha').value=''; document.getElementById('filtro-ventas-txt').value=''; renderHistorialVentasAdmin();">Limpiar Filtros</button>
         </div>
       </div>
 
       <div id="banner-duplicados-hist" class="dup-summary-bar" style="display:none;">
         <div>
-          <strong style="color:#9a3412;">⚠️ Se detectaron ventas duplicadas / triplicadas o clonadas con distinto ID:</strong>
+          <strong style="color:#9a3412;">⚠️ Se detectaron líneas/productos duplicados o posibles duplicidades por horario:</strong>
           <div id="texto-resumen-duplicados-hist" style="font-size:12.5px; color:#7c2d12; margin-top:2px;"></div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -891,7 +898,7 @@
           <div id="box-corte-fecha-admin" style="display:none; background:#fff3cd; border:1px solid #ffeeba; padding:8px; border-radius:4px; margin-top:8px;">
             <label style="font-weight:bold; font-size:12px; color:#856404;">📅 Fecha específica para Corte Z (Admin - Opcional):</label>
             <input type="date" id="corte-fecha-especifica" style="margin-bottom:2px;">
-            <small style="color:#856404; display:block;">Si se indica fecha, consulta ventas en V_YYYY_MM / Ventas y gastos en G_YYYY_MM / Gastos. Si se deja vacío, toma las ventas y gastos pendientes en caja y los archiva en V_YYYY_MM y G_YYYY_MM.</small>
+            <small style="color:#856404; display:block;">Si se indica fecha, consulta ventas de <b>V_YYYY_MM</b> / <b>Ventas</b> y gastos de <b>G_YYYY_MM</b> / <b>Gastos</b> para esa fecha. Si se deja vacío, toma las ventas y gastos pendientes en caja y los archiva en <b>V_YYYY_MM</b> y <b>G_YYYY_MM</b>.</small>
           </div>
 
           <p style="font-size:12px; color:#555; margin:6px 0;">
@@ -931,20 +938,20 @@
   <div id="modal-duplicados" class="modal">
     <div class="modal-content modal-lg">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <h3 style="margin:0;">🔎 Verificador y Depurador de Ventas Duplicadas</h3>
+        <h3 style="margin:0;">🔎 Verificador y Depurador de Duplicidad por Producto (ID_Producto)</h3>
         <button class="btn btn-danger btn-sm" onclick="cerrarModalVerificadorDuplicados()">Cerrar X</button>
       </div>
       <p style="font-size:13px; color:#4b5563; margin:8px 0;">
-        Detecta ventas repetidas (dobles/triples) con el <b>mismo ID_Venta</b> o ventas clonadas con <b>distinto ID_Venta</b> (mismo cliente, monto, método y detalle/hora cercana). Depurar conserva <b>1 copia válida</b> y extorna/anula el exceso (stock, crédito y caja).
+        Revisa línea por producto (<b>ID_Producto</b>): una venta puede tener distintos <b>ID_Producto</b> bajo el mismo <b>ID_Venta</b>, pero si repite el mismo <b>ID_Producto</b> en el mismo <b>ID_Venta</b> se marca como duplicado, y si aparece el mismo <b>ID_Producto</b> con distinto <b>ID_Venta</b> en el mismo horario se alerta como <b>posible duplicidad por horario</b>. También puedes reactivar ventas anuladas por error.
       </p>
 
       <div id="resumen-verificador-dup" style="background:#f8fafc; border:1px solid #cbd5e1; padding:10px; border-radius:6px; margin-bottom:10px; font-size:13px;"></div>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
-        <select id="filtro-tipo-dup" onchange="renderTablaDuplicados()" style="width:240px; margin:0; padding:6px;">
+        <select id="filtro-tipo-dup" onchange="renderTablaDuplicados()" style="width:280px; margin:0; padding:6px;">
           <option value="TODOS">Todos los grupos sospechosos</option>
-          <option value="MISMO_ID">Mismo ID_Venta repetido (x2, x3...)</option>
-          <option value="DISTINTO_ID">Distinto ID_Venta (Posible clon / doble registro)</option>
+          <option value="MISMO_ID">Mismo ID_Venta + mismo ID_Producto</option>
+          <option value="DISTINTO_ID">Distinto ID_Venta + mismo ID_Producto (mismo horario)</option>
         </select>
         <button id="btn-depurar-todos-dup" class="btn btn-danger btn-sm" onclick="depurarTodosLosDuplicados()">🧹 Depurar Todo el Exceso Automáticamente</button>
         <button class="btn btn-info btn-sm" onclick="cargarDatosBD(false).then(() => renderTablaDuplicados())">🔄 Re-escanear BD</button>
@@ -955,12 +962,12 @@
           <thead>
             <tr>
               <th>Tipo Detección</th>
-              <th>IDs / Referencia</th>
-              <th>Cliente</th>
-              <th>Detalle</th>
+              <th>IDs / Horario</th>
+              <th>Producto (ID_Producto)</th>
+              <th>Detalle Línea</th>
               <th>Repeticiones</th>
               <th>Impacto Exceso</th>
-              <th>Depurar</th>
+              <th>Acciones</th>
             </tr>
           </thead>
           <tbody id="tbody-verificador-dup"></tbody>
@@ -1297,110 +1304,129 @@
 
     cargarColaOffline();
 
-    // --- VERIFICADOR Y DEPURADOR DE VENTAS DUPLICADAS (ADMIN) ---
-    function normalizarFirmaDetalleVenta(v) {
-      const itemsArr = Array.isArray(v.items) ? v.items : [];
-      if (itemsArr.length > 0) {
-        return itemsArr
-          .map(it => `${String(it.id || "").trim()}|${normalizarTexto(it.descripcion)}|${Number(it.cantidad || 0)}|${Number(it.total || 0).toFixed(2)}`)
-          .sort()
-          .join("||");
+    // --- VERIFICADOR Y DEPURADOR DE DUPLICIDAD POR PRODUCTO (ID_Producto) Y HORARIO ---
+    function extraerClaveIdProducto(it) {
+      const idRaw = String(it.id || it.idProducto || "").trim();
+      if (idRaw) return idRaw;
+      return "DESC:" + normalizarTexto(it.descripcion || "");
+    }
+
+    function obtenerVentanaHorarioMinutos(v) {
+      if (v.timestamp && Number(v.timestamp) > 0) {
+        return Math.floor(Number(v.timestamp) / 60000);
       }
-      return normalizarTexto(v.resumenItems || "") + "||" + Number(v.total || 0).toFixed(2);
+      const fStr = String(v.fecha || "");
+      const m = fStr.match(/(\d{1,2}:\d{2})/);
+      return `${v.fechaIsoDia || fStr}|${m ? m[1] : ""}`;
     }
 
     function detectarGruposDuplicadosVentas() {
       const activas = (historialVentasLista || []).filter(v => String(v.estado || "ACTIVA").toUpperCase() !== "ANULADA");
       const grupos = [];
-      const idsYaAgrupados = new Set();
 
-      // 1. Agrupar por mismo ID_Venta repetido (misma hoja o múltiples hojas)
-      const porId = new Map();
+      // Expandir líneas por producto (ID_Producto) de cada venta activa
+      const lineasPorVenta = [];
       activas.forEach(v => {
         const idClean = String(v.idVenta || "").trim();
         if (!idClean) return;
-        if (!porId.has(idClean)) porId.set(idClean, []);
-        porId.get(idClean).push(v);
-      });
-
-      porId.forEach((lista, idClean) => {
-        if (lista.length > 1) {
-          const ordenadas = [...lista].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-          const conservar = ordenadas[0];
-          const exceso = ordenadas.slice(1);
-          const montoExceso = exceso.reduce((s, x) => s + Number(x.total || 0), 0);
-          grupos.push({
-            idGrupo: "ID-" + idClean,
-            tipo: "MISMO_ID",
-            etiquetaTipo: `Mismo ID (x${lista.length})`,
-            idVentaPrincipal: idClean,
-            idsInvolucrados: [idClean],
-            clienteNombre: conservar.clienteNombre || "Cliente de Paso",
-            metodoPago: conservar.metodoPago || "-",
-            detalle: conservar.resumenItems || (conservar.items || []).map(i => `${i.cantidad}x ${i.descripcion}`).join(", "),
-            totalUnitario: Number(conservar.total || 0),
-            repeticiones: lista.length,
-            excesoCantidad: exceso.length,
-            montoExceso: montoExceso,
-            conservar: conservar,
-            exceso: exceso
+        const itemsArr = Array.isArray(v.items) ? v.items : [];
+        if (itemsArr.length > 0) {
+          itemsArr.forEach((it, idxLinea) => {
+            const idProd = extraerClaveIdProducto(it);
+            const cant = Number(it.cantidad || 0);
+            const subtotalLinea = (it.total !== undefined && it.total !== null)
+              ? Number(it.total)
+              : Number((cant * Number(it.precioUnitario || 0)).toFixed(2));
+            lineasPorVenta.push({
+              venta: v,
+              idVenta: idClean,
+              idProducto: idProd,
+              descripcion: String(it.descripcion || idProd).trim(),
+              cantidad: cant,
+              subtotalLinea: subtotalLinea,
+              idxLinea: idxLinea,
+              horarioKey: obtenerVentanaHorarioMinutos(v)
+            });
           });
-          idsYaAgrupados.add(idClean);
+        } else {
+          lineasPorVenta.push({
+            venta: v,
+            idVenta: idClean,
+            idProducto: "RESUMEN:" + normalizarTexto(v.resumenItems || idClean),
+            descripcion: String(v.resumenItems || "Venta").trim(),
+            cantidad: 1,
+            subtotalLinea: Number(v.total || 0),
+            idxLinea: 0,
+            horarioKey: obtenerVentanaHorarioMinutos(v)
+          });
         }
       });
 
-      // 2. Agrupar ventas con DISTINTO ID_Venta pero mismo contenido/cliente/total y ventana de tiempo <= 2 min
-      const porFirma = new Map();
-      activas.forEach(v => {
-        const idClean = String(v.idVenta || "").trim();
-        const firma = `${normalizarTexto(v.clienteNombre)}|${normalizarTexto(v.metodoPago)}|${Number(v.total || 0).toFixed(2)}|${normalizarFirmaDetalleVenta(v)}`;
-        if (!porFirma.has(firma)) porFirma.set(firma, []);
-        porFirma.get(firma).push({ ...v, _idClean: idClean });
+      // 1. Mismo ID_Venta + mismo ID_Producto (duplicado de producto dentro de la misma venta)
+      const porVentaYProducto = new Map();
+      lineasPorVenta.forEach(ln => {
+        const key = `${ln.idVenta}||${ln.idProducto}`;
+        if (!porVentaYProducto.has(key)) porVentaYProducto.set(key, []);
+        porVentaYProducto.get(key).push(ln);
       });
 
-      porFirma.forEach((lista, firma) => {
-        const idsDistintos = Array.from(new Set(lista.map(x => x._idClean).filter(Boolean)));
-        if (lista.length > 1 && idsDistintos.length > 1) {
-          const ordenadas = [...lista].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-          // Agrupar ocurrencias cercanas en el tiempo (<= 120 segundos) para evitar falsos positivos en días distintos
-          const clusters = [];
-          ordenadas.forEach(item => {
-            const ts = Number(item.timestamp || 0);
-            let colocado = false;
-            for (const cl of clusters) {
-              const baseTs = Number(cl[0].timestamp || 0);
-              if ((ts === 0 && baseTs === 0) || Math.abs(ts - baseTs) <= 120000) {
-                cl.push(item);
-                colocado = true;
-                break;
-              }
-            }
-            if (!colocado) clusters.push([item]);
+      porVentaYProducto.forEach((lista, key) => {
+        if (lista.length > 1) {
+          const ordenadas = [...lista].sort((a, b) => (a.venta.timestamp || 0) - (b.venta.timestamp || 0) || a.idxLinea - b.idxLinea);
+          const conservar = ordenadas[0];
+          const exceso = ordenadas.slice(1);
+          const montoExceso = exceso.reduce((s, x) => s + Number(x.subtotalLinea || 0), 0);
+          grupos.push({
+            idGrupo: "MISMO_VP-" + key.replace(/[^a-zA-Z0-9_-]/g, "_"),
+            tipo: "MISMO_ID",
+            etiquetaTipo: `Mismo ID_Venta + ID_Producto (x${lista.length})`,
+            idVentaPrincipal: conservar.idVenta,
+            idsInvolucrados: [conservar.idVenta],
+            idProducto: conservar.idProducto,
+            productoLabel: `${conservar.descripcion} (${conservar.idProducto})`,
+            horarioTexto: conservar.venta.fecha || "-",
+            detalle: `${conservar.cantidad}x ${conservar.descripcion} | Cliente: ${conservar.venta.clienteNombre || "Cliente de Paso"}`,
+            totalUnitario: Number(conservar.subtotalLinea || 0),
+            repeticiones: lista.length,
+            excesoCantidad: exceso.length,
+            montoExceso: montoExceso,
+            conservar: conservar.venta,
+            exceso: exceso.map(x => x.venta)
           });
+        }
+      });
 
-          clusters.forEach((cl, cIdx) => {
-            const idsCl = Array.from(new Set(cl.map(x => x._idClean).filter(Boolean)));
-            if (cl.length > 1 && idsCl.length > 1) {
-              const conservar = cl[0];
-              const exceso = cl.slice(1);
-              const montoExceso = exceso.reduce((s, x) => s + Number(x.total || 0), 0);
-              grupos.push({
-                idGrupo: `CLON-${cIdx}-${idsCl.join("_")}`,
-                tipo: "DISTINTO_ID",
-                etiquetaTipo: `Distinto ID (x${cl.length})`,
-                idVentaPrincipal: conservar._idClean,
-                idsInvolucrados: idsCl,
-                clienteNombre: conservar.clienteNombre || "Cliente de Paso",
-                metodoPago: conservar.metodoPago || "-",
-                detalle: conservar.resumenItems || (conservar.items || []).map(i => `${i.cantidad}x ${i.descripcion}`).join(", "),
-                totalUnitario: Number(conservar.total || 0),
-                repeticiones: cl.length,
-                excesoCantidad: exceso.length,
-                montoExceso: montoExceso,
-                conservar: conservar,
-                exceso: exceso
-              });
-            }
+      // 2. Distinto ID_Venta + mismo ID_Producto en el mismo horario (alerta de posible duplicidad por horario)
+      const porProductoYHorario = new Map();
+      lineasPorVenta.forEach(ln => {
+        const key = `${ln.idProducto}||${ln.horarioKey}`;
+        if (!porProductoYHorario.has(key)) porProductoYHorario.set(key, []);
+        porProductoYHorario.get(key).push(ln);
+      });
+
+      porProductoYHorario.forEach((lista, key) => {
+        const idsDistintos = Array.from(new Set(lista.map(x => x.idVenta).filter(Boolean)));
+        if (lista.length > 1 && idsDistintos.length > 1) {
+          const ordenadas = [...lista].sort((a, b) => (a.venta.timestamp || 0) - (b.venta.timestamp || 0));
+          const conservar = ordenadas[0];
+          const exceso = ordenadas.slice(1);
+          const montoExceso = exceso.reduce((s, x) => s + Number(x.subtotalLinea || 0), 0);
+          grupos.push({
+            idGrupo: "HORA_P-" + idsDistintos.join("_") + "-" + String(conservar.idProducto).replace(/[^a-zA-Z0-9_-]/g, "_"),
+            tipo: "DISTINTO_ID",
+            etiquetaTipo: `Distinto ID + Mismo ID_Producto / Horario (x${lista.length})`,
+            idVentaPrincipal: conservar.idVenta,
+            idsInvolucrados: idsDistintos,
+            idProducto: conservar.idProducto,
+            productoLabel: `${conservar.descripcion} (${conservar.idProducto})`,
+            horarioTexto: conservar.venta.fecha || "-",
+            detalle: `${conservar.cantidad}x ${conservar.descripcion} | Horario: ${conservar.venta.fecha || "-"}`,
+            totalUnitario: Number(conservar.subtotalLinea || 0),
+            repeticiones: lista.length,
+            excesoCantidad: exceso.length,
+            montoExceso: montoExceso,
+            conservar: conservar.venta,
+            exceso: exceso.map(x => x.venta)
           });
         }
       });
@@ -1443,8 +1469,8 @@
           const cntMismo = gruposDuplicadosDetectados.filter(g => g.tipo === "MISMO_ID").length;
           const cntDistinto = gruposDuplicadosDetectados.filter(g => g.tipo === "DISTINTO_ID").length;
           textoBanner.innerHTML =
-            `Grupos detectados: <b>${totalGrupos}</b> (${cntMismo} con mismo ID_Venta y ${cntDistinto} con distinto ID_Venta) | ` +
-            `Sobrecarga estimada en stock/caja/crédito: <b style="color:#b91c1c;">S/ ${totalExcesoMonto.toFixed(2)}</b>.`;
+            `Alertas por producto/horario: <b>${totalGrupos}</b> (${cntMismo} mismo ID_Venta + ID_Producto y ${cntDistinto} distinto ID_Venta en mismo horario) | ` +
+            `Impacto estimado: <b style="color:#b91c1c;">S/ ${totalExcesoMonto.toFixed(2)}</b>.`;
         } else {
           bannerHist.style.display = "none";
         }
@@ -1475,28 +1501,32 @@
       const montoTotalExceso = visibles.reduce((s, g) => s + Number(g.montoExceso || 0), 0);
       resumenBox.innerHTML =
         `<b>Grupos mostrados:</b> ${visibles.length} &nbsp;|&nbsp; ` +
-        `<b>Copias excedentes a depurar:</b> ${visibles.reduce((s, g) => s + g.excesoCantidad, 0)} &nbsp;|&nbsp; ` +
-        `<b>Monto duplicado a extornar:</b> <span style="color:#dc2626; font-weight:800;">S/ ${montoTotalExceso.toFixed(2)}</span>`;
+        `<b>Líneas/copias excedentes:</b> ${visibles.reduce((s, g) => s + g.excesoCantidad, 0)} &nbsp;|&nbsp; ` +
+        `<b>Monto duplicado estimado:</b> <span style="color:#dc2626; font-weight:800;">S/ ${montoTotalExceso.toFixed(2)}</span>`;
 
       tbody.innerHTML = "";
       if (visibles.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#15803d; font-weight:bold;">✅ No se detectaron ventas duplicadas en este filtro.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#15803d; font-weight:bold;">✅ No se detectaron duplicidades por producto/horario en este filtro.</td></tr>`;
         return;
       }
 
-      visibles.forEach((g, idx) => {
+      visibles.forEach((g) => {
         const badgeClass = g.tipo === "MISMO_ID" ? "badge-dup-id" : "badge-dup-clone";
         const idsTxt = g.idsInvolucrados.join("<br>");
+        const idExcesoPrimero = (g.exceso && g.exceso[0]) ? g.exceso[0].idVenta : g.idVentaPrincipal;
         tbody.innerHTML += `
           <tr>
             <td><span class="${badgeClass}">${g.etiquetaTipo}</span></td>
-            <td style="font-size:12px;"><b>${idsTxt}</b><br><small style="color:#6b7280;">Se conserva: ${g.conservar.idVenta} (${g.conservar.hojaOrigen || 'Ventas'})</small></td>
-            <td><b>${g.clienteNombre}</b><br><small>${g.metodoPago}</small></td>
-            <td style="font-size:12px;">${g.detalle || "-"}<br><small>Unitario: S/ ${g.totalUnitario.toFixed(2)}</small></td>
+            <td style="font-size:12px;"><b>${idsTxt}</b><br><small style="color:#6b7280;">${g.horarioTexto}</small></td>
+            <td><b>${g.productoLabel}</b></td>
+            <td style="font-size:12px;">${g.detalle || "-"}<br><small>Línea: S/ ${g.totalUnitario.toFixed(2)}</small></td>
             <td><b>x${g.repeticiones}</b> <small>(${g.excesoCantidad} exceso)</small></td>
             <td style="color:#dc2626; font-weight:700;">-S/ ${g.montoExceso.toFixed(2)}</td>
             <td>
-              <button class="btn btn-danger btn-sm" onclick="depurarGrupoDuplicado('${g.idGrupo.replace(/'/g, "\\'")}')">🧹 Depurar Exceso</button>
+              <div class="action-stack">
+                <button class="btn btn-danger btn-sm" onclick="depurarGrupoDuplicado('${g.idGrupo.replace(/'/g, "\\'")}')">🧹 Depurar</button>
+                <button class="btn btn-success btn-sm" onclick="reactivarVentaAdmin('${String(idExcesoPrimero).replace(/'/g, "\\'")}')">♻️ Reactivar</button>
+              </div>
             </td>
           </tr>`;
       });
@@ -1510,22 +1540,20 @@
       if (!grupo) return;
 
       const msg =
-        `⚠️ ¿Confirmas depurar el exceso de este grupo duplicado?\n\n` +
+        `⚠️ ¿Confirmas depurar esta alerta de duplicidad por producto?\n\n` +
         `• Tipo: ${grupo.etiquetaTipo}\n` +
+        `• Producto (ID_Producto): ${grupo.productoLabel}\n` +
         `• IDs: ${grupo.idsInvolucrados.join(", ")}\n` +
-        `• Cliente: ${grupo.clienteNombre}\n` +
-        `• Se conservará 1 registro válido y se anularán/depurarán ${grupo.excesoCantidad} copia(s) excedente(s) por S/ ${grupo.montoExceso.toFixed(2)}.\n` +
-        `• Se restaurará el stock en lotes/kardex y se ajustará crédito/caja según corresponda.`;
+        `• Se conservará 1 registro válido y se ajustará/depurará el exceso por S/ ${grupo.montoExceso.toFixed(2)} (stock, crédito y caja).`;
 
       if (!confirm(msg)) return;
 
       mostrarToastImpresion("⏳ Depurando duplicado y ajustando stock/crédito/caja...", "info", 0);
 
-      // Si tiene distinto ID_Venta, anulamos cada ID excedente individualmente;
-      // si tiene el mismo ID_Venta repetido, enviamos la depuración del exceso de ese ID_Venta.
       const res = await enviarServidor("depurarDuplicadoVenta", {
         tipo: grupo.tipo,
         idVentaConservar: grupo.conservar.idVenta,
+        idProducto: grupo.idProducto,
         idsExceso: grupo.tipo === "DISTINTO_ID" ? grupo.exceso.map(x => x.idVenta) : [],
         excesoCantidad: grupo.excesoCantidad,
         usuario: usuarioActual.usuario
@@ -1552,9 +1580,9 @@
 
       const totalExceso = gruposDuplicadosDetectados.reduce((s, g) => s + Number(g.montoExceso || 0), 0);
       if (!confirm(
-        `⚠️ ¿Deseas depurar TODOS los ${gruposDuplicadosDetectados.length} grupo(s) de ventas duplicadas detectados?\n\n` +
-        `Monto total excedente a extornar: S/ ${totalExceso.toFixed(2)}.\n` +
-        `Se conservará 1 copia de cada venta y se restaurará stock, crédito y caja.`
+        `⚠️ ¿Deseas depurar TODOS los ${gruposDuplicadosDetectados.length} grupo(s) detectados?\n\n` +
+        `Monto total excedente: S/ ${totalExceso.toFixed(2)}.\n` +
+        `Se restaurará stock, crédito y caja.`
       )) {
         return;
       }
@@ -1567,6 +1595,7 @@
         const res = await enviarServidor("depurarDuplicadoVenta", {
           tipo: grupo.tipo,
           idVentaConservar: grupo.conservar.idVenta,
+          idProducto: grupo.idProducto,
           idsExceso: grupo.tipo === "DISTINTO_ID" ? grupo.exceso.map(x => x.idVenta) : [],
           excesoCantidad: grupo.excesoCantidad,
           usuario: usuarioActual.usuario
@@ -3385,7 +3414,7 @@
       }
     }
 
-    // --- HISTORIAL GENERAL DE VENTAS (ADMIN: VER, REIMPRIMIR, ANULAR) ---
+    // --- HISTORIAL GENERAL DE VENTAS (ADMIN: VER, REIMPRIMIR, ANULAR, REACTIVAR) ---
     function renderHistorialVentasAdmin() {
       const tbody = document.querySelector("#tbl-historial-ventas tbody");
       if (!tbody) return;
@@ -3410,23 +3439,25 @@
 
       filtradas.forEach(v => {
         const esAnulada = v.estado === "ANULADA";
-        const estiloFila = esAnulada ? "background:#f8d7da; color:#721c24; text-decoration:line-through;" : "";
-        const btnReimp = `<button class="btn btn-info btn-sm" onclick="reimprimirVentaHistorial('${v.idVenta}')">🖨️ Reimprimir</button>`;
-        const btnAnular = esAnulada
-          ? `<span style="font-weight:bold; color:#721c24;">ANULADA</span>`
-          : `<button class="btn btn-danger btn-sm" onclick="anularVentaAdmin('${v.idVenta}')">🗑️ Anular</button>`;
+        const estiloFila = esAnulada ? "background:#f8d7da; color:#721c24;" : "";
+        const textoPrincipalEstilo = esAnulada ? "text-decoration:line-through;" : "";
+        const idEsc = String(v.idVenta).replace(/'/g, "\\'");
+        const btnReimp = `<button class="btn btn-info btn-sm" onclick="reimprimirVentaHistorial('${idEsc}')">🖨️ Reimprimir</button>`;
+        const btnEstadoAccion = esAnulada
+          ? `<button class="btn btn-success btn-sm" onclick="reactivarVentaAdmin('${idEsc}')">♻️ Reactivar</button>`
+          : `<button class="btn btn-danger btn-sm" onclick="anularVentaAdmin('${idEsc}')">🗑️ Anular</button>`;
 
         tbody.innerHTML += `
           <tr style="${estiloFila}">
-            <td><b>${v.idVenta}</b></td>
-            <td>${v.fecha}</td>
-            <td>${v.clienteNombre}</td>
-            <td style="font-size:12px;">${v.resumenItems}</td>
-            <td><b>S/ ${Number(v.total).toFixed(2)}</b></td>
-            <td>${v.metodoPago}</td>
-            <td>${v.cajero}</td>
+            <td style="${textoPrincipalEstilo}"><b>${v.idVenta}</b></td>
+            <td style="${textoPrincipalEstilo}">${v.fecha}</td>
+            <td style="${textoPrincipalEstilo}">${v.clienteNombre}</td>
+            <td style="font-size:12px; ${textoPrincipalEstilo}">${v.resumenItems}</td>
+            <td style="${textoPrincipalEstilo}"><b>S/ ${Number(v.total).toFixed(2)}</b></td>
+            <td style="${textoPrincipalEstilo}">${v.metodoPago}</td>
+            <td style="${textoPrincipalEstilo}">${v.cajero}</td>
             <td><small>${v.hojaOrigen}</small></td>
-            <td style="text-decoration:none;">${btnReimp} ${btnAnular}</td>
+            <td><div class="action-stack">${btnReimp}${btnEstadoAccion}</div></td>
           </tr>`;
       });
     }
@@ -3453,7 +3484,7 @@
       if (!usuarioActual || usuarioActual.rol !== "Administrador") {
         return alert("Solo el Administrador puede anular ventas.");
       }
-      if (!confirm(`⚠️ ¿Seguro que deseas ANULAR / ELIMINAR la venta ${idVenta}?\n\nEsta acción:\n• Devolverá el stock a los productos afectados.\n• Descontará la deuda si fue venta a Crédito.\n• Excluirá el monto del Corte Z.\n• Registrará la devolución en el Kardex.`)) {
+      if (!confirm(`⚠️ ¿Seguro que deseas ANULAR la venta ${idVenta}?\n\nEsta acción:\n• Devolverá el stock a los productos afectados.\n• Descontará la deuda si fue venta a Crédito.\n• Excluirá el monto del Corte Z.\n• Registrará la devolución en el Kardex.`)) {
         return;
       }
 
@@ -3470,6 +3501,31 @@
       } else {
         mostrarToastImpresion("❌ Error al anular venta.", "error", 3500);
         alert("No se pudo anular la venta: " + (res && res.message ? res.message : "Error desconocido"));
+      }
+    }
+
+    async function reactivarVentaAdmin(idVenta) {
+      if (!usuarioActual || usuarioActual.rol !== "Administrador") {
+        return alert("Solo el Administrador puede reactivar ventas.");
+      }
+      if (!confirm(`♻️ ¿Seguro que deseas REACTIVAR la venta ${idVenta}?\n\nEsta acción reparará la trazabilidad:\n• Volverá a descontar el stock en lotes/productos y registrará REACTIVACION en Kardex.\n• Restaurará las compras del mes y la deuda si fue a Crédito.\n• Volverá a incluirla en los cálculos de caja/Corte Z.`)) {
+        return;
+      }
+
+      mostrarToastImpresion(`⏳ Reactivando venta ${idVenta} y restaurando stock/crédito/caja...`, "info", 0);
+      const res = await enviarServidor("reactivarVenta", {
+        idVenta: idVenta,
+        usuario: usuarioActual.usuario
+      });
+
+      if (res && res.status === "SUCCESS") {
+        mostrarToastImpresion(`✅ Venta ${idVenta} reactivada correctamente.`, "success", 3500);
+        await cargarDatosBD(false);
+        renderHistorialVentasAdmin();
+        renderTablaDuplicados();
+      } else {
+        mostrarToastImpresion("❌ Error al reactivar venta.", "error", 3500);
+        alert("No se pudo reactivar la venta: " + (res && res.message ? res.message : "Error desconocido"));
       }
     }
 
@@ -3674,7 +3730,7 @@
 
     async function ejecutarCorte(tipo) {
       const ef = parseFloat(document.getElementById("corte-efectivo").value) || 0;
-      const fechaEsp = (usuarioActual && usuarioActual.rol === "Administrador" && tipo === "CORTE_Z")
+      const fechaEsp = (usuarioActual && usuarioActual.rol === "Administrador")
         ? (document.getElementById("corte-fecha-especifica").value || "")
         : "";
 
