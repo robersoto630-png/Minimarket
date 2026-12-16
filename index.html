@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Minimarket POS Pro (v5.8)</title>
+  <title>Minimarket POS Pro (v5.9)</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <style>
@@ -185,6 +185,26 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border-bottom: 1px solid var(--border); padding: 7px 8px; text-align: left; vertical-align: middle; }
     th { background: #f8fafc; font-weight: bold; }
+
+    .th-vendidos-wrap {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .th-vendidos-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: normal;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+    .th-vendidos-check input[type="checkbox"] {
+      margin: 0;
+      cursor: pointer;
+    }
 
     .qty-ctrl { display: inline-flex; align-items: center; gap: 4px; }
     .qty-btn {
@@ -586,7 +606,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <div>
               <h3 style="margin:0;">📦 Catálogo de Productos</h3>
-              <small style="color:var(--muted);">"Vendidos" refleja las unidades acumuladas registradas en el catálogo/ventas (no solo el día activo).</small>
+              <small id="lbl-modo-vendidos-prod" style="color:var(--muted);">Mostrando unidades vendidas hoy desde la hoja de ventas (desmarca "Solo hoy" para ver el acumulado histórico).</small>
             </div>
             <select id="filtro-categoria" onchange="renderProductos()" style="padding:6px 10px; border:1px solid var(--border); border-radius:6px;"></select>
           </div>
@@ -600,7 +620,15 @@
                   <th>Precio Venta</th>
                   <th>Precio Mayor</th>
                   <th>Stock Total</th>
-                  <th>Vendidos</th>
+                  <th>
+                    <div class="th-vendidos-wrap">
+                      <span id="th-vendidos-titulo">Vendidos (Hoy)</span>
+                      <label class="th-vendidos-check" title="Si está marcado, muestra solo las unidades vendidas hoy en la tabla de ventas">
+                        <input type="checkbox" id="chk-vendidos-hoy" checked onchange="alCambiarFiltroVendidosHoy()" />
+                        <span>Solo hoy</span>
+                      </label>
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody></tbody>
@@ -1028,7 +1056,7 @@
 
   <script>
     const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbxXpMgPYWmvduihcH37oU80-tdP9qik7QaDChQeG2xZt6lcsk9A8xI5dH4XREJE_Oq1Yw/exec";
-    const APP_VERSION = "v5.8";
+    const APP_VERSION = "v5.9";
     const CLAVE_COLA_OFFLINE = "pos_cola_ventas_pendientes_v1";
     const CLAVE_HISTORIAL_MENSUAL_CLI = "pos_clientes_historial_mensual_v1";
     const CATEGORIAS_BASE = ["Abarrotes", "Bebidas", "Lácteos", "Limpieza", "Snacks", "Golosinas", "Cuidado Personal", "Otros"];
@@ -1059,7 +1087,6 @@
     let camaraActiva = false;
     let cumpleanosDescartados = new Set();
 
-    // Estructura: { [nombreNormalizado]: { [YYYYMM]: montoNumber } }
     let historialMensualClientesLocal = {};
     try {
       const savedHistCli = localStorage.getItem(CLAVE_HISTORIAL_MENSUAL_CLI);
@@ -1095,6 +1122,30 @@
       return `${ahora.getFullYear()}${String(ahora.getMonth() + 1).padStart(2, "0")}`;
     }
 
+    function obtenerClaveDiaLocal(fechaInput) {
+      if (fechaInput instanceof Date && !isNaN(fechaInput.getTime())) {
+        const y = fechaInput.getFullYear();
+        const m = String(fechaInput.getMonth() + 1).padStart(2, "0");
+        const d = String(fechaInput.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+      const str = String(fechaInput || "").trim();
+      if (!str) return "";
+      const matchIso = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (matchIso) {
+        return `${matchIso[1]}-${String(matchIso[2]).padStart(2, "0")}-${String(matchIso[3]).padStart(2, "0")}`;
+      }
+      const matchLat = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (matchLat) {
+        return `${matchLat[3]}-${String(matchLat[2]).padStart(2, "0")}-${String(matchLat[1]).padStart(2, "0")}`;
+      }
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+      return "";
+    }
+
     function normalizarObjetoMensual(rawObj) {
       const out = {};
       if (!rawObj || typeof rawObj !== "object") return out;
@@ -1108,58 +1159,114 @@
       return out;
     }
 
+    function calcularComprasPorClienteDesdeVentas() {
+      const mapaMesActual = new Map();
+      const mapaPorPeriodo = new Map();
+      const yyyymmActual = obtenerYYYYMMDesdeFecha(new Date());
+      const ventasVistas = new Set();
+
+      (Array.isArray(historialVentasLista) ? historialVentasLista : []).forEach((v, idx) => {
+        if (!v) return;
+        const estado = String(v.estado || "ACTIVA").trim().toUpperCase();
+        if (estado === "ANULADA") return;
+
+        const cliNom = String(v.clienteNombre || "").trim();
+        const cliKey = normalizarTexto(cliNom);
+        if (!cliKey || cliKey === normalizarTexto(sunatConfig.clientePaso || "Cliente de Paso")) return;
+
+        const ymVenta = obtenerYYYYMMDesdeFecha(v.fechaIsoDia || v.fecha || "");
+        const monto = Number(v.total || 0);
+        if (!ymVenta || monto <= 0) return;
+
+        const vKey = `${String(v.hojaOrigen || "")}|${Number(v.rowIndex || idx)}|${String(v.idVenta || "")}|${cliKey}|${ymVenta}|${monto.toFixed(2)}`;
+        if (ventasVistas.has(vKey)) return;
+        ventasVistas.add(vKey);
+
+        if (!mapaPorPeriodo.has(cliKey)) mapaPorPeriodo.set(cliKey, {});
+        const objCli = mapaPorPeriodo.get(cliKey);
+        objCli[ymVenta] = Number(((objCli[ymVenta] || 0) + monto).toFixed(2));
+
+        if (ymVenta === yyyymmActual) {
+          mapaMesActual.set(cliKey, Number(((mapaMesActual.get(cliKey) || 0) + monto).toFixed(2)));
+        }
+      });
+
+      return { yyyymmActual, mapaMesActual, mapaPorPeriodo };
+    }
+
     function sincronizarYArchivarHistorialMensualClientes(fechaVentaReferencia = new Date(), ventaPayload = null) {
       const yyyymmVenta = obtenerYYYYMMDesdeFecha(fechaVentaReferencia);
-      const yyyymmActual = obtenerYYYYMMDesdeFecha(new Date());
+      const { yyyymmActual, mapaMesActual, mapaPorPeriodo } = calcularComprasPorClienteDesdeVentas();
       let huboCambio = false;
 
       clientes.forEach(cli => {
         const claveCli = normalizarTexto(cli.nombre);
         if (!claveCli) return;
 
-        const mapaBackend = normalizarObjetoMensual(cli.historialMensual || cli.comprasPorMes || {});
+        const mapaBackend = normalizarObjetoMensual(cli.historialMensual || cli.historialMeses || cli.comprasPorMes || {});
         const mapaLocal = normalizarObjetoMensual(historialMensualClientesLocal[claveCli] || {});
-        const combinado = { ...mapaLocal, ...mapaBackend };
+        const mapaVentasCli = normalizarObjetoMensual(mapaPorPeriodo.get(claveCli) || {});
+        const combinado = { ...mapaLocal, ...mapaBackend, ...mapaVentasCli };
 
-        const comprasMesActualCli = Number(cli.comprasMesActual || 0);
-        const mesRegistradoCli = String(cli.mesComprasActual || cli.yyyymmActual || "").replace(/[^\d]/g, "");
+        let comprasMesActualCli = Number(cli.comprasMesActual || 0);
+        const comprasCalculadasHoy = Number(mapaMesActual.get(claveCli) || 0);
+        const mesRegistradoCli = String(cli.mesReferencia || cli.mesComprasActual || cli.yyyymmActual || "").replace(/[^\d]/g, "");
 
-        // Si el cliente tiene un mes previo guardado en comprasMesActual distinto al mes de la venta o mes actual, archivar en su cabecera YYYYMM
-        if (comprasMesActualCli > 0) {
-          if (/^\d{6}$/.test(mesRegistradoCli) && mesRegistradoCli !== yyyymmVenta) {
-            combinado[mesRegistradoCli] = Number(((combinado[mesRegistradoCli] || 0) + comprasMesActualCli).toFixed(2));
-            cli.comprasMesActual = 0;
-            huboCambio = true;
-          } else if (!mesRegistradoCli && Object.keys(combinado).length > 0 && !combinado[yyyymmVenta]) {
-            const mesesOrdenados = Object.keys(combinado).sort();
-            const ultimoMes = mesesOrdenados[mesesOrdenados.length - 1];
-            if (ultimoMes && ultimoMes !== yyyymmVenta) {
-              combinado[ultimoMes] = Number(((combinado[ultimoMes] || 0) + comprasMesActualCli).toFixed(2));
-              cli.comprasMesActual = 0;
-              huboCambio = true;
-            }
-          }
+        // Si las ventas activas del mes actual arrojan monto y la hoja viene en 0, priorizar el monto calculado
+        if (comprasCalculadasHoy > comprasMesActualCli) {
+          comprasMesActualCli = comprasCalculadasHoy;
+          huboCambio = true;
         }
 
-        // Si viene una venta nueva en un mes distinto al mes actual del sistema o acumula compras
+        // Si la venta es de un mes posterior al mes de referencia del cliente, archivar compras previas en cabecera YYYYMM
+        if (comprasMesActualCli > 0 && /^\d{6}$/.test(mesRegistradoCli) && yyyymmVenta > mesRegistradoCli) {
+          combinado[mesRegistradoCli] = Number(((combinado[mesRegistradoCli] || 0) + comprasMesActualCli).toFixed(2));
+          comprasMesActualCli = 0;
+          cli.mesReferencia = yyyymmVenta;
+          huboCambio = true;
+        } else if (comprasMesActualCli > 0 && /^\d{6}$/.test(mesRegistradoCli) && mesRegistradoCli !== yyyymmActual && !mapaMesActual.has(claveCli)) {
+          combinado[mesRegistradoCli] = Number(((combinado[mesRegistradoCli] || 0) + comprasMesActualCli).toFixed(2));
+          comprasMesActualCli = 0;
+          cli.mesReferencia = yyyymmActual;
+          huboCambio = true;
+        }
+
         if (ventaPayload && ventaPayload.esClienteRecurrente && normalizarTexto(ventaPayload.clienteNombre) === claveCli) {
           const montoVta = Number(ventaPayload.total || 0);
           if (montoVta > 0) {
-            if (yyyymmVenta !== yyyymmActual) {
+            if (yyyymmVenta > yyyymmActual) {
+              // Si se registra una venta de un mes siguiente, archivar las compras del mes actual para todos los clientes
+              clientes.forEach(otroCli => {
+                const otroKey = normalizarTexto(otroCli.nombre);
+                if (!otroKey) return;
+                const montoActualOtro = Number(otroCli.comprasMesActual || 0);
+                if (montoActualOtro > 0) {
+                  const histOtro = normalizarObjetoMensual(otroCli.historialMensual || {});
+                  histOtro[yyyymmActual] = Number(((histOtro[yyyymmActual] || 0) + montoActualOtro).toFixed(2));
+                  otroCli.historialMensual = histOtro;
+                  historialMensualClientesLocal[otroKey] = histOtro;
+                  otroCli.comprasMesActual = 0;
+                }
+                otroCli.mesReferencia = yyyymmVenta;
+              });
               combinado[yyyymmVenta] = Number(((combinado[yyyymmVenta] || 0) + montoVta).toFixed(2));
               huboCambio = true;
+            } else if (yyyymmVenta === yyyymmActual) {
+              comprasMesActualCli = Number((comprasMesActualCli + montoVta).toFixed(2));
+              combinado[yyyymmActual] = Number(comprasMesActualCli.toFixed(2));
+              huboCambio = true;
             } else {
-              cli.comprasMesActual = Number((Number(cli.comprasMesActual || 0) + montoVta).toFixed(2));
-              combinado[yyyymmActual] = Number(cli.comprasMesActual.toFixed(2));
+              combinado[yyyymmVenta] = Number(((combinado[yyyymmVenta] || 0) + montoVta).toFixed(2));
               huboCambio = true;
             }
           }
         }
 
-        if (Number(cli.comprasMesActual || 0) > 0) {
-          combinado[yyyymmActual] = Number(Number(cli.comprasMesActual).toFixed(2));
+        if (comprasMesActualCli > 0) {
+          combinado[yyyymmActual] = Number(comprasMesActualCli.toFixed(2));
         }
 
+        cli.comprasMesActual = Number(comprasMesActualCli.toFixed(2));
         cli.historialMensual = combinado;
         historialMensualClientesLocal[claveCli] = combinado;
       });
@@ -1172,10 +1279,11 @@
 
     function formatearHistorialMensualCorto(cli) {
       const hist = normalizarObjetoMensual(cli.historialMensual || {});
+      const yyyymmActual = obtenerYYYYMMDesdeFecha(new Date());
       const keys = Object.keys(hist).sort().reverse();
       if (keys.length === 0) {
         const actual = Number(cli.comprasMesActual || 0);
-        return actual > 0 ? `${obtenerYYYYMMDesdeFecha(new Date())}: S/ ${actual.toFixed(2)}` : `<span style="color:var(--muted);">Sin historial</span>`;
+        return actual > 0 ? `<div><b>${escHtml(yyyymmActual)}:</b> S/ ${actual.toFixed(2)}</div>` : `<span style="color:var(--muted);">Sin historial</span>`;
       }
       return keys.slice(0, 4).map(ym => `<div><b>${escHtml(ym)}:</b> S/ ${Number(hist[ym] || 0).toFixed(2)}</div>`).join("");
     }
@@ -1877,21 +1985,21 @@
         if (data && data.status === "SUCCESS") {
           productos = data.productos || [];
           codigosBarra = data.codigosBarra || [];
-          clientes = (data.clientes || []).map(c => ({
-            ...c,
-            comprasMesActual: Number(c.comprasMesActual ?? c.compras_mes ?? 0) || 0,
-            deudaActual: Number(c.deudaActual ?? c.deuda_actual ?? 0) || 0,
-            limiteCredito: Number(c.limiteCredito ?? c.limite_credito ?? 0) || 0,
-            historialMensual: normalizarObjetoMensual(c.historialMensual || c.comprasPorMes || {})
-          }));
-          sincronizarYArchivarHistorialMensualClientes(new Date(), null);
-
           cobrosFijos = data.cobrosFijos || [];
           gastosLista = data.gastos || [];
           cortesZ = data.cortes || [];
           usuariosLista = data.usuarios || [];
           historialVentasLista = data.ventasHistorial || [];
           movimientosInventarioLista = data.movimientosInventario || [];
+
+          clientes = (data.clientes || []).map(c => ({
+            ...c,
+            comprasMesActual: Number(c.comprasMesActual ?? c.compras_mes ?? 0) || 0,
+            deudaActual: Number(c.deudaActual ?? c.deuda_actual ?? 0) || 0,
+            limiteCredito: Number(c.limiteCredito ?? c.limite_credito ?? 0) || 0,
+            historialMensual: normalizarObjetoMensual(c.historialMensual || c.historialMeses || c.comprasPorMes || {})
+          }));
+          sincronizarYArchivarHistorialMensualClientes(new Date(), null);
 
           if (Array.isArray(data.categorias) && data.categorias.length > 0) {
             categoriasLista = data.categorias;
@@ -3307,7 +3415,6 @@
       if (lblMes) lblMes.innerText = `Periodo actual: ${yyyymmAct} (al cambiar de mes se archiva en cabecera YYYYMM)`;
 
       const esEspectador = usuarioActual && usuarioActual.rol === "Espectador";
-      const esAdmin = usuarioActual && usuarioActual.rol === "Administrador";
 
       tbody.innerHTML = clientes.map(c => {
         const nomJs = escJs(c.nombre);
@@ -3317,7 +3424,7 @@
         const btnWaTotal = `<button class="btn btn-wa btn-sm" onclick="enviarWhatsAppDeudaTotal('${nomJs}')" title="Enviar deuda total por WhatsApp">📲 Deuda Total</button>`;
         const btnWaDetalle = `<button class="btn btn-wa-dark btn-sm" onclick="enviarWhatsAppDetalleDeuda('${nomJs}')" title="Enviar compras por fecha, valor y total por WhatsApp">🧾 Detalle Deuda</button>`;
         const btnPrefijo = `<button type="button" class="btn-prefix" onclick="cambiarPrefijoCliente('${nomJs}')" title="Cambiar código de país para WhatsApp">🌐 ${escHtml(prefijo)}</button>`;
-        const btnEliminarCli = (!esEspectador && (esAdmin || (usuarioActual && usuarioActual.rol === "Usuario")))
+        const btnEliminarCli = !esEspectador
           ? `<button class="btn btn-danger btn-sm" onclick="eliminarCliente('${nomJs}')" title="Eliminar cliente">🗑️ Eliminar</button>`
           : "";
 
@@ -3450,10 +3557,72 @@
       }
     }
 
+    function esSoloVendidosHoyActivo() {
+      const chk = document.getElementById("chk-vendidos-hoy");
+      return chk ? Boolean(chk.checked) : true;
+    }
+
+    function alCambiarFiltroVendidosHoy() {
+      renderProductos();
+    }
+
+    function calcularVendidosHoyPorProducto() {
+      const hoyClave = obtenerClaveDiaLocal(new Date());
+      const mapaHoy = new Map();
+      const filasVistas = new Set();
+
+      (Array.isArray(historialVentasLista) ? historialVentasLista : []).forEach(v => {
+        if (!v) return;
+        const estado = String(v.estado || "ACTIVA").trim().toUpperCase();
+        if (estado === "ANULADA") return;
+
+        const diaVenta = String(v.fechaIsoDia || "").trim() || obtenerClaveDiaLocal(v.fecha);
+        if (!diaVenta || diaVenta !== hoyClave) return;
+
+        const items = Array.isArray(v.items) && v.items.length > 0 ? v.items : [];
+        items.forEach((it, idxIt) => {
+          if (it && it.esCobroFijo) return;
+          const rawId = String((it && (it.id || it.idProducto)) || v.idsProductos || "").trim();
+          const prodMaestro = obtenerProductoMaestro(rawId) || obtenerProductoMaestro(it && it.codigoBarras) || obtenerProductoMaestro(it && it.descripcion);
+          const claveProd = prodMaestro
+            ? normalizarTexto(prodMaestro.id)
+            : normalizarTexto(rawId || (it && it.descripcion) || "");
+          if (!claveProd) return;
+
+          const cant = Number((it && it.cantidad) ?? 1) || 0;
+          if (cant <= 0) return;
+
+          const rowKey = `${String(v.hojaOrigen || "")}|${Number(v.rowIndex || 0)}|${idxIt}|${String(v.idVenta || "")}|${claveProd}|${cant}`;
+          if (filasVistas.has(rowKey)) return;
+          filasVistas.add(rowKey);
+
+          mapaHoy.set(claveProd, Number(((mapaHoy.get(claveProd) || 0) + cant).toFixed(4)));
+        });
+      });
+
+      return mapaHoy;
+    }
+
     function renderProductos() {
       const tbody = document.querySelector("#tbl-productos tbody");
       if (!tbody) return;
       const categoriaFiltro = document.getElementById("filtro-categoria").value;
+      const soloHoy = esSoloVendidosHoyActivo();
+      const hoyClave = obtenerClaveDiaLocal(new Date());
+
+      const thTitulo = document.getElementById("th-vendidos-titulo");
+      const lblModo = document.getElementById("lbl-modo-vendidos-prod");
+      if (thTitulo) {
+        thTitulo.innerText = soloHoy ? "Vendidos (Hoy)" : "Vendidos (Total)";
+      }
+      if (lblModo) {
+        lblModo.innerText = soloHoy
+          ? `Mostrando unidades vendidas hoy (${hoyClave}) desde la hoja de ventas (desmarca "Solo hoy" para ver todas las ventas realizadas).`
+          : `Mostrando todas las ventas realizadas hasta el momento por producto (marca "Solo hoy" para ver solo las de ${hoyClave}).`;
+      }
+
+      const mapaVendidosHoy = soloHoy ? calcularVendidosHoyPorProducto() : null;
+
       const productosFiltrados = productos.filter(p => {
         if (categoriaFiltro === "TODAS") return true;
         return normalizarTexto(p.categoria || "") === normalizarTexto(categoriaFiltro);
@@ -3462,6 +3631,9 @@
         const aliasesTxt = Array.isArray(p.codigosBarrasAlias) && p.codigosBarrasAlias.length > 0
           ? `<br><small style="color:#64748b;">Cód.: ${escHtml(p.codigosBarrasAlias.join(", "))}</small>`
           : "";
+        const vendidosMostrar = soloHoy
+          ? (mapaVendidosHoy.get(normalizarTexto(p.id)) || mapaVendidosHoy.get(normalizarTexto(p.descripcion)) || 0)
+          : (Number(p.contador) || 0);
         return `
           <tr>
             <td><b>${escHtml(p.id)}</b></td>
@@ -3470,7 +3642,7 @@
             <td>S/ ${Number(p.precioVenta || 0).toFixed(2)}</td>
             <td>S/ ${Number(p.precioMayor || 0).toFixed(2)}</td>
             <td>${Number(p.stockActual || 0)}</td>
-            <td><b>${Number(p.contador || 0)}</b></td>
+            <td><b>${Number(vendidosMostrar)}</b></td>
           </tr>`;
       }).join("");
     }
