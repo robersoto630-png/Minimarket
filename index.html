@@ -2903,7 +2903,7 @@
       const montoPagadoTxt = Number(ultimaVentaRegistrada.montoPagado ?? ultimaVentaRegistrada.total).toFixed(2);
       const vueltoTxt = Number(ultimaVentaRegistrada.vuelto ?? 0).toFixed(2);
       const cliNombre = ultimaVentaRegistrada.clienteNombre || sunatConfig.clientePaso || "Cliente de Paso";
-      const cliDni = ultimaVentaRegistrada.clienteDni || "---";
+      const cliDni = ultimaVentaRegistrada.clienteDni ? ultimaVentaRegistrada.clienteDni : "---";
 
       let filasItems = "";
       ultimaVentaRegistrada.items.forEach(i => {
