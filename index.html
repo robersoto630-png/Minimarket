@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Minimarket POS Pro (v5.6)</title>
+  <title>Minimarket POS Pro (v5.7)</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <style>
@@ -486,10 +486,10 @@
       <!-- PESTAÑA PRODUCTOS -->
       <section id="sec-productos" style="display:none;">
         <div class="card">
-          <h3 style="margin-top:0;">➕ Registrar Producto o Lote</h3>
+          <h3 style="margin-top:0;">➕ Registrar Producto o Código de Barras / Lote</h3>
           <div class="form-group">
             <label>
-              <input type="checkbox" id="chk-id-existente" onchange="toggleIdExistente(this.checked)" /> Agregar lote a ID de producto existente
+              <input type="checkbox" id="chk-id-existente" onchange="toggleIdExistente(this.checked)" /> Agregar código de barras o lote a ID de producto existente
             </label>
           </div>
 
@@ -500,7 +500,7 @@
             </div>
             <div class="form-group">
               <label for="p-barras">Código de Barras</label>
-              <input type="text" id="p-barras" placeholder="Opcional" />
+              <input type="text" id="p-barras" placeholder="Opcional (puede agregar varios al mismo ID)" />
             </div>
             <div class="form-group">
               <label for="p-venc">Fecha Vencimiento</label>
@@ -591,7 +591,9 @@
                   <th>Descripción</th>
                   <th>Categoría</th>
                   <th>Precio Venta</th>
+                  <th>Precio Mayor</th>
                   <th>Stock Total</th>
+                  <th>Vendidos</th>
                 </tr>
               </thead>
               <tbody></tbody>
@@ -607,12 +609,13 @@
           <div class="grid-form">
             <div class="form-group">
               <label for="txt-buscar-merma">Filtrar Lote</label>
-              <input type="text" id="txt-buscar-merma" placeholder="Buscar por nombre, ID o vencimiento..." oninput="filtrarMerma(this.value)" />
+              <input type="text" id="txt-buscar-merma" placeholder="Buscar por nombre, ID, código o vencimiento..." oninput="filtrarMerma(this.value)" />
             </div>
             <div class="form-group">
               <label for="sel-merma-prod">Seleccionar Lote</label>
               <select id="sel-merma-prod" onchange="sincronizarSeleccionMerma()"></select>
               <input type="hidden" id="merma-id-seleccionado" />
+              <input type="hidden" id="merma-codigo-seleccionado" />
               <input type="hidden" id="merma-venc-seleccionado" />
               <small id="lbl-prod-elegido" style="color:var(--muted);"></small>
             </div>
@@ -846,6 +849,7 @@
                   <th>ID Corte</th>
                   <th>Tipo</th>
                   <th>Fecha</th>
+                  <th>Fecha Cons.</th>
                   <th>Cajero</th>
                   <th>Efectivo</th>
                   <th>Gastos Ef.</th>
@@ -1004,7 +1008,7 @@
 
   <script>
     const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbxXpMgPYWmvduihcH37oU80-tdP9qik7QaDChQeG2xZt6lcsk9A8xI5dH4XREJE_Oq1Yw/exec";
-    const APP_VERSION = "v5.6";
+    const APP_VERSION = "v5.7";
     const CLAVE_COLA_OFFLINE = "pos_cola_ventas_pendientes_v1";
     const CATEGORIAS_BASE = ["Abarrotes", "Bebidas", "Lácteos", "Limpieza", "Snacks", "Golosinas", "Cuidado Personal", "Otros"];
     const CATEGORIAS_GASTO_BASE = ["Servicios", "Mercadería", "Limpieza", "Mantenimiento", "Transporte", "Personal", "Otros"];
@@ -1060,6 +1064,32 @@
         .replace(/"/g, '\\"')
         .replace(/\n/g, "\\n")
         .replace(/\r/g, "");
+    }
+
+    function obtenerProductoMaestro(idOrBarcode) {
+      const target = String(idOrBarcode || "").trim().toLowerCase();
+      if (!target) return null;
+      const directo = productos.find(p => String(p.id || "").trim().toLowerCase() === target);
+      if (directo) return directo;
+
+      const cbMatch = codigosBarra.find(cb =>
+        String(cb.codigoBarras || "").trim().toLowerCase() === target ||
+        String(cb.id || "").trim().toLowerCase() === target
+      );
+      if (cbMatch) {
+        return productos.find(p => String(p.id || "").trim().toLowerCase() === String(cbMatch.id || "").trim().toLowerCase()) || null;
+      }
+      return null;
+    }
+
+    function obtenerPrecioProducto(prod, usarMayor) {
+      if (!prod) return 0;
+      const pVenta = Number(prod.precioVenta) || 0;
+      const pMayor = Number(prod.precioMayor) || 0;
+      if (usarMayor) {
+        return pMayor > 0 ? pMayor : pVenta;
+      }
+      return pVenta;
     }
 
     function guardarCategoriasGastoLocal() {
@@ -1790,7 +1820,7 @@
         inputId.removeAttribute("readonly");
         inputId.style.background = "white";
         inputId.value = "";
-        inputId.placeholder = "Ingrese ID existente...";
+        inputId.placeholder = "Ingrese ID existente (ej. P001)...";
         camposNuevo.style.display = "none";
       } else {
         inputId.setAttribute("readonly", true);
@@ -1809,13 +1839,15 @@
           normalizarTexto(cb.codigoBarras) === q || normalizarTexto(cb.id) === q
         );
         if (matchCb) {
-          agregarItemCarritoFinal(matchCb.id, matchCb.fechaVencimiento || "");
+          agregarItemCarritoFinal(matchCb.id, matchCb.fechaVencimiento || "", matchCb.codigoBarras || "");
           document.getElementById("txt-buscar").value = "";
           document.getElementById("search-box").style.display = "none";
           return;
         }
         const matchProd = productos.find(p =>
-          normalizarTexto(p.id) === q || normalizarTexto(p.descripcion) === q
+          normalizarTexto(p.id) === q ||
+          normalizarTexto(p.descripcion) === q ||
+          (Array.isArray(p.codigosBarrasAlias) && p.codigosBarrasAlias.some(bc => normalizarTexto(bc) === q))
         );
         if (matchProd) {
           agregarAlCarrito(matchProd.id);
@@ -1852,8 +1884,10 @@
           const q = normalizarTexto(decodedText);
           const match = codigosBarra.find(cb => normalizarTexto(cb.codigoBarras) === q || normalizarTexto(cb.id) === q);
           if (match) {
-            agregarItemCarritoFinal(match.id, match.fechaVencimiento || "");
-            alert("¡Producto escaneado con éxito: " + match.descripcion + "!");
+            const prod = obtenerProductoMaestro(match.id);
+            const nombreMostrar = prod ? prod.descripcion : match.descripcion;
+            agregarItemCarritoFinal(match.id, match.fechaVencimiento || "", match.codigoBarras || "");
+            alert("¡Producto escaneado con éxito: " + nombreMostrar + "!");
           } else {
             alert("Código escaneado no encontrado: " + decodedText);
           }
@@ -2178,14 +2212,14 @@
       const existente = carrito.find(i => i.id === cf.id && i.esCobroFijo);
       if (existente) {
         existente.cantidad += 1;
-        existente.total = existente.cantidad * existente.precioUnitario;
+        existente.total = Number((existente.cantidad * existente.precioUnitario).toFixed(2));
       } else {
         carrito.push({
           id: cf.id,
           descripcion: cf.nombre,
           cantidad: 1,
           precioUnitario: Number(cf.valor),
-          total: Number(cf.valor),
+          total: Number(Number(cf.valor).toFixed(2)),
           fechaVencimiento: "",
           esCobroFijo: true
         });
@@ -2196,12 +2230,16 @@
     function renderTopSellers() {
       const topContainer = document.getElementById("top-products");
       if (!topContainer) return;
-      const usarMayor = document.getElementById("chk-precio-mayor").checked;
-      const ordenados = [...productos].sort((a, b) => (Number(b.contador) || 0) - (Number(a.contador) || 0)).slice(0, 6);
+      const chkMayor = document.getElementById("chk-precio-mayor");
+      const usarMayor = chkMayor ? chkMayor.checked : false;
+      const ordenados = [...productos]
+        .sort((a, b) => (Number(b.contador) || 0) - (Number(a.contador) || 0))
+        .slice(0, 6);
       topContainer.innerHTML = ordenados.map(p => {
         const idJs = escJs(p.id || "");
-        const precioMostrado = usarMayor ? (Number(p.precioMayor) || Number(p.precioVenta) || 0) : (Number(p.precioVenta) || 0);
-        return `<div class="btn-quick" onclick="agregarAlCarrito('${idJs}')">${escHtml(p.descripcion)}<br><b>S/ ${precioMostrado.toFixed(2)}</b></div>`;
+        const precioMostrado = obtenerPrecioProducto(p, usarMayor);
+        const etiquetaMayor = usarMayor && Number(p.precioMayor) > 0 ? " <small>(Mayor)</small>" : "";
+        return `<div class="btn-quick" onclick="agregarAlCarrito('${idJs}')">${escHtml(p.descripcion)}${etiquetaMayor}<br><b>S/ ${precioMostrado.toFixed(2)}</b></div>`;
       }).join("");
     }
 
@@ -2213,40 +2251,68 @@
         return;
       }
       const query = normalizarTexto(txt);
+      const chkMayor = document.getElementById("chk-precio-mayor");
+      const usarMayor = chkMayor ? chkMayor.checked : false;
 
-      const matchesCb = codigosBarra.filter(cb =>
-        normalizarTexto(cb.descripcion).includes(query) ||
-        normalizarTexto(cb.codigoBarras).includes(query) ||
-        normalizarTexto(cb.id).includes(query)
-      );
+      const matchesCb = codigosBarra.filter(cb => {
+        const prod = obtenerProductoMaestro(cb.id) || obtenerProductoMaestro(cb.codigoBarras);
+        const desc = prod ? prod.descripcion : (cb.descripcion || "");
+        const aliasList = prod && Array.isArray(prod.codigosBarrasAlias) ? prod.codigosBarrasAlias.join(" ") : "";
+        return (
+          normalizarTexto(desc).includes(query) ||
+          normalizarTexto(cb.codigoBarras).includes(query) ||
+          normalizarTexto(cb.id).includes(query) ||
+          normalizarTexto(aliasList).includes(query)
+        );
+      });
 
       const idsYaIncluidos = new Set(matchesCb.map(c => normalizarTexto(c.id)));
       const matchesProdSinLote = productos
-        .filter(p =>
-          !idsYaIncluidos.has(normalizarTexto(p.id)) &&
-          (normalizarTexto(p.descripcion).includes(query) || normalizarTexto(p.id).includes(query))
-        )
+        .filter(p => {
+          if (idsYaIncluidos.has(normalizarTexto(p.id))) return false;
+          const aliasList = Array.isArray(p.codigosBarrasAlias) ? p.codigosBarrasAlias.join(" ") : "";
+          return (
+            normalizarTexto(p.descripcion).includes(query) ||
+            normalizarTexto(p.id).includes(query) ||
+            normalizarTexto(aliasList).includes(query)
+          );
+        })
         .map(p => ({
           id: p.id,
-          codigoBarras: p.id,
+          codigoBarras: p.codigoBarras || p.id,
           descripcion: p.descripcion,
-          precioVenta: Number(p.precioVenta) || 0,
+          precioVenta: obtenerPrecioProducto(p, usarMayor),
           fechaVencimiento: "",
           stockActual: Number(p.stockActual) || 0
         }));
 
-      const res = [...matchesCb, ...matchesProdSinLote];
+      const res = [
+        ...matchesCb.map(cb => {
+          const prod = obtenerProductoMaestro(cb.id) || obtenerProductoMaestro(cb.codigoBarras);
+          return {
+            id: prod ? prod.id : cb.id,
+            codigoBarras: cb.codigoBarras || cb.id,
+            descripcion: prod ? prod.descripcion : (cb.descripcion || cb.id),
+            precioVenta: prod ? obtenerPrecioProducto(prod, usarMayor) : (Number(cb.precioVenta) || 0),
+            fechaVencimiento: cb.fechaVencimiento || "",
+            stockActual: Number(cb.stockActual) || 0
+          };
+        }),
+        ...matchesProdSinLote
+      ];
 
       if (res.length > 0) {
         box.style.display = "block";
         box.innerHTML = res.map(cb => {
           const vencRaw = String(cb.fechaVencimiento || "");
           const vencTxt = vencRaw ? ` | Venc: ${vencRaw}` : " | Venc: S/F";
+          const codTxt = cb.codigoBarras && cb.codigoBarras !== cb.id ? ` [${cb.codigoBarras}]` : "";
           const stockNum = Number(cb.stockActual) || 0;
           const precioNum = Number(cb.precioVenta) || 0;
           const idJs = escJs(cb.id || "");
           const vencJs = escJs(vencRaw);
-          return `<div class="search-item" onclick="agregarItemCarritoFinal('${idJs}', '${vencJs}'); document.getElementById('search-box').style.display='none'; document.getElementById('txt-buscar').value='';" title="Haga clic para agregar lote">${escHtml(cb.descripcion)}${escHtml(vencTxt)} | Stock: ${stockNum} (S/ ${precioNum.toFixed(2)})</div>`;
+          const codJs = escJs(cb.codigoBarras || "");
+          return `<div class="search-item" onclick="agregarItemCarritoFinal('${idJs}', '${vencJs}', '${codJs}'); document.getElementById('search-box').style.display='none'; document.getElementById('txt-buscar').value='';" title="Haga clic para agregar lote">${escHtml(cb.descripcion)}${escHtml(codTxt)}${escHtml(vencTxt)} | Stock: ${stockNum} (S/ ${precioNum.toFixed(2)})</div>`;
         }).join("");
       } else {
         box.style.display = "none";
@@ -2254,79 +2320,94 @@
     }
 
     function agregarAlCarrito(idProd) {
-      const idTarget = String(idProd || "").trim().toLowerCase();
-      const lotes = codigosBarra.filter(cb => String(cb.id || "").trim().toLowerCase() === idTarget && (Number(cb.stockActual) || 0) > 0);
+      const prod = obtenerProductoMaestro(idProd);
+      const idReal = prod ? prod.id : String(idProd || "").trim();
+      const idTarget = idReal.toLowerCase();
+
+      const lotes = codigosBarra.filter(cb => {
+        const cbProd = obtenerProductoMaestro(cb.id) || obtenerProductoMaestro(cb.codigoBarras);
+        const cbIdTarget = String((cbProd ? cbProd.id : cb.id) || "").trim().toLowerCase();
+        return cbIdTarget === idTarget && (Number(cb.stockActual) || 0) > 0;
+      });
 
       if (lotes.length === 0) {
-        const prod = productos.find(p => String(p.id || "").trim().toLowerCase() === idTarget);
         const stockProd = prod ? (Number(prod.stockActual) || 0) : 0;
         if (stockProd > 0 && prod) {
-          agregarItemCarritoFinal(prod.id, "");
+          agregarItemCarritoFinal(prod.id, "", prod.codigoBarras || prod.id);
           return;
         }
         return alert("Producto sin stock disponible.");
       }
 
       if (lotes.length === 1) {
-        agregarItemCarritoFinal(lotes[0].id, lotes[0].fechaVencimiento || "");
+        agregarItemCarritoFinal(idReal, lotes[0].fechaVencimiento || "", lotes[0].codigoBarras || "");
       } else {
-        let opciones = "Seleccione el lote por Fecha de Vencimiento:\n";
+        let opciones = `Seleccione el lote / código para ${prod ? prod.descripcion : idReal}:\n`;
         lotes.forEach((l, idx) => {
           const vencTxt = l.fechaVencimiento ? `[Venc: ${l.fechaVencimiento}]` : "[Sin Vencimiento]";
-          opciones += `${idx + 1}. Stock: ${Number(l.stockActual) || 0} ${vencTxt}\n`;
+          const codTxt = l.codigoBarras ? `[Cód: ${l.codigoBarras}]` : "";
+          opciones += `${idx + 1}. Stock: ${Number(l.stockActual) || 0} ${codTxt} ${vencTxt}\n`;
         });
         const eleccion = prompt(opciones, "1");
         if (eleccion === null) return;
         const idxSel = parseInt(eleccion, 10) - 1;
-        if (lotes[idxSel]) agregarItemCarritoFinal(lotes[idxSel].id, lotes[idxSel].fechaVencimiento || "");
+        if (lotes[idxSel]) agregarItemCarritoFinal(idReal, lotes[idxSel].fechaVencimiento || "", lotes[idxSel].codigoBarras || "");
         else alert("Selección de lote inválida.");
       }
     }
 
-    function agregarItemCarritoFinal(idProd, fechaVenc) {
-      const idTarget = String(idProd || "").trim().toLowerCase();
+    function agregarItemCarritoFinal(idProd, fechaVenc, codigoBarrasUsado = "") {
+      const prod = obtenerProductoMaestro(idProd) || obtenerProductoMaestro(codigoBarrasUsado);
+      const idReal = prod ? prod.id : String(idProd || "").trim();
+      const idTarget = idReal.toLowerCase();
       const vencTarget = String(fechaVenc || "").trim();
+      const codTarget = String(codigoBarrasUsado || "").trim().toLowerCase();
 
-      const prod = productos.find(p => String(p.id || "").trim().toLowerCase() === idTarget);
-      let cb = codigosBarra.find(item =>
-        String(item.id || "").trim().toLowerCase() === idTarget &&
-        String(item.fechaVencimiento || "").trim() === vencTarget
-      );
+      let cb = codigosBarra.find(item => {
+        const itemProd = obtenerProductoMaestro(item.id) || obtenerProductoMaestro(item.codigoBarras);
+        const itemId = String((itemProd ? itemProd.id : item.id) || "").trim().toLowerCase();
+        const itemVenc = String(item.fechaVencimiento || "").trim();
+        const itemCod = String(item.codigoBarras || "").trim().toLowerCase();
+        return itemId === idTarget && itemVenc === vencTarget && (!codTarget || itemCod === codTarget);
+      });
 
       if (!cb) {
-        cb = codigosBarra.find(item =>
-          String(item.id || "").trim().toLowerCase() === idTarget &&
-          (Number(item.stockActual) || 0) > 0
-        ) || codigosBarra.find(item => String(item.id || "").trim().toLowerCase() === idTarget);
+        cb = codigosBarra.find(item => {
+          const itemProd = obtenerProductoMaestro(item.id) || obtenerProductoMaestro(item.codigoBarras);
+          const itemId = String((itemProd ? itemProd.id : item.id) || "").trim().toLowerCase();
+          return itemId === idTarget && (Number(item.stockActual) || 0) > 0;
+        }) || codigosBarra.find(item => {
+          const itemProd = obtenerProductoMaestro(item.id) || obtenerProductoMaestro(item.codigoBarras);
+          const itemId = String((itemProd ? itemProd.id : item.id) || "").trim().toLowerCase();
+          return itemId === idTarget;
+        });
       }
 
       const stockDisp = cb ? (Number(cb.stockActual) || 0) : (prod ? (Number(prod.stockActual) || 0) : 0);
       if (stockDisp <= 0) return alert("Producto sin stock disponible.");
 
-      const descFinal = (prod && prod.descripcion) ? prod.descripcion : (cb ? cb.descripcion : idProd);
+      // Siempre tomar descripción y precios desde el producto maestro (hoja Productos)
+      const descFinal = prod ? prod.descripcion : (cb ? cb.descripcion : idReal);
       const vencFinal = cb ? String(cb.fechaVencimiento || "").trim() : vencTarget;
-      const usarMayor = document.getElementById("chk-precio-mayor").checked;
-      const precioBase = (cb && Number(cb.precioVenta) > 0)
-        ? Number(cb.precioVenta)
-        : (prod ? (Number(prod.precioVenta) || 0) : 0);
-      const precioFinal = usarMayor
-        ? ((prod && Number(prod.precioMayor) > 0) ? Number(prod.precioMayor) : precioBase)
-        : precioBase;
+      const chkMayor = document.getElementById("chk-precio-mayor");
+      const usarMayor = chkMayor ? chkMayor.checked : false;
+      const precioFinal = prod ? obtenerPrecioProducto(prod, usarMayor) : (cb ? (Number(cb.precioVenta) || 0) : 0);
 
       const item = carrito.find(i =>
         !i.esCobroFijo &&
         String(i.id || "").trim().toLowerCase() === idTarget &&
-        String(i.fechaVencimiento || "").trim() === vencFinal &&
-        Number(i.precioUnitario) === Number(precioFinal)
+        String(i.fechaVencimiento || "").trim() === vencFinal
       );
 
       if (item) {
         if (item.cantidad + 1 > stockDisp) return alert(`Stock insuficiente. Disponible en este lote: ${stockDisp}`);
         item.cantidad += 1;
+        item.precioUnitario = precioFinal;
         item.total = Number((item.cantidad * item.precioUnitario).toFixed(2));
       } else {
         carrito.push({
-          id: prod ? prod.id : (cb ? cb.id : idProd),
+          id: idReal,
+          codigoBarras: codigoBarrasUsado || (cb ? cb.codigoBarras : idReal),
           descripcion: descFinal,
           cantidad: 1,
           precioUnitario: precioFinal,
@@ -2340,12 +2421,14 @@
     }
 
     function recalcularPreciosCarrito() {
-      const usarMayor = document.getElementById("chk-precio-mayor").checked;
+      const chkMayor = document.getElementById("chk-precio-mayor");
+      const usarMayor = chkMayor ? chkMayor.checked : false;
       carrito.forEach(item => {
         if (!item.esCobroFijo) {
-          const prod = productos.find(p => String(p.id).toLowerCase() === String(item.id).toLowerCase());
+          const prod = obtenerProductoMaestro(item.id) || obtenerProductoMaestro(item.codigoBarras);
           if (prod) {
-            item.precioUnitario = usarMayor ? (Number(prod.precioMayor) || Number(prod.precioVenta) || 0) : (Number(prod.precioVenta) || 0);
+            item.descripcion = prod.descripcion;
+            item.precioUnitario = obtenerPrecioProducto(prod, usarMayor);
             item.total = Number((item.cantidad * item.precioUnitario).toFixed(2));
           }
         }
@@ -2469,7 +2552,10 @@
           const cb = codigosBarra.find(c => String(c.id).toLowerCase() === String(it.id).toLowerCase() && (c.fechaVencimiento || "") === (it.fechaVencimiento || ""));
           if (cb) cb.stockActual = Math.max(0, Number(cb.stockActual || 0) - Number(it.cantidad || 0));
           const pr = productos.find(p => String(p.id).toLowerCase() === String(it.id).toLowerCase());
-          if (pr) pr.stockActual = Math.max(0, Number(pr.stockActual || 0) - Number(it.cantidad || 0));
+          if (pr) {
+            pr.stockActual = Math.max(0, Number(pr.stockActual || 0) - Number(it.cantidad || 0));
+            pr.contador = Number(pr.contador || 0) + Number(it.cantidad || 0);
+          }
         }
       });
       pestanasRenderizadas.delete("productos");
@@ -2903,7 +2989,7 @@
       const montoPagadoTxt = Number(ultimaVentaRegistrada.montoPagado ?? ultimaVentaRegistrada.total).toFixed(2);
       const vueltoTxt = Number(ultimaVentaRegistrada.vuelto ?? 0).toFixed(2);
       const cliNombre = ultimaVentaRegistrada.clienteNombre || sunatConfig.clientePaso || "Cliente de Paso";
-      const cliDni = ultimaVentaRegistrada.clienteDni ? ultimaVentaRegistrada.clienteDni : "---";
+      const cliDni = ultimaVentaRegistrada.clienteDni || "---";
 
       let filasItems = "";
       ultimaVentaRegistrada.items.forEach(i => {
@@ -3158,26 +3244,41 @@
         if (categoriaFiltro === "TODAS") return true;
         return normalizarTexto(p.categoria || "") === normalizarTexto(categoriaFiltro);
       });
-      tbody.innerHTML = productosFiltrados.map(p =>
-        `<tr><td>${escHtml(p.id)}</td><td>${escHtml(p.descripcion)}</td><td>${escHtml(p.categoria || "Otros")}</td><td>S/ ${Number(p.precioVenta || 0).toFixed(2)}</td><td>${Number(p.stockActual || 0)}</td></tr>`
-      ).join("");
+      tbody.innerHTML = productosFiltrados.map(p => {
+        const aliasesTxt = Array.isArray(p.codigosBarrasAlias) && p.codigosBarrasAlias.length > 0
+          ? `<br><small style="color:#64748b;">Cód.: ${escHtml(p.codigosBarrasAlias.join(", "))}</small>`
+          : "";
+        return `
+          <tr>
+            <td><b>${escHtml(p.id)}</b></td>
+            <td>${escHtml(p.descripcion)}${aliasesTxt}</td>
+            <td>${escHtml(p.categoria || "Otros")}</td>
+            <td>S/ ${Number(p.precioVenta || 0).toFixed(2)}</td>
+            <td>S/ ${Number(p.precioMayor || 0).toFixed(2)}</td>
+            <td>${Number(p.stockActual || 0)}</td>
+            <td><b>${Number(p.contador || 0)}</b></td>
+          </tr>`;
+      }).join("");
     }
 
     function obtenerLotesCombinadosParaInventario() {
-      const baseLotes = Array.isArray(codigosBarra) ? codigosBarra.map(cb => ({
-        id: String(cb.id || "").trim(),
-        codigoBarras: String(cb.codigoBarras || cb.id || "").trim(),
-        descripcion: String(cb.descripcion || cb.id || "").trim(),
-        fechaVencimiento: String(cb.fechaVencimiento || "").trim(),
-        stockActual: Number(cb.stockActual) || 0
-      })) : [];
+      const baseLotes = Array.isArray(codigosBarra) ? codigosBarra.map(cb => {
+        const prod = obtenerProductoMaestro(cb.id) || obtenerProductoMaestro(cb.codigoBarras);
+        return {
+          id: String((prod ? prod.id : cb.id) || "").trim(),
+          codigoBarras: String(cb.codigoBarras || (prod ? prod.id : cb.id) || "").trim(),
+          descripcion: String((prod ? prod.descripcion : cb.descripcion) || cb.id || "").trim(),
+          fechaVencimiento: String(cb.fechaVencimiento || "").trim(),
+          stockActual: Number(cb.stockActual) || 0
+        };
+      }) : [];
 
       const idsEnLotes = new Set(baseLotes.map(l => normalizarTexto(l.id)));
       const extrasProd = (Array.isArray(productos) ? productos : [])
         .filter(p => p.id && !idsEnLotes.has(normalizarTexto(p.id)))
         .map(p => ({
           id: String(p.id || "").trim(),
-          codigoBarras: String(p.id || "").trim(),
+          codigoBarras: String(p.codigoBarras || p.id || "").trim(),
           descripcion: String(p.descripcion || p.id || "").trim(),
           fechaVencimiento: "",
           stockActual: Number(p.stockActual) || 0
@@ -3210,15 +3311,17 @@
       const selMer = document.getElementById("sel-merma-prod");
       const lblElegido = document.getElementById("lbl-prod-elegido");
       const inpId = document.getElementById("merma-id-seleccionado");
+      const inpCod = document.getElementById("merma-codigo-seleccionado");
       const inpVenc = document.getElementById("merma-venc-seleccionado");
       if (!selMer) return;
 
-      const val = selMer.value ? selMer.value.split("|") : ["", ""];
+      const val = selMer.value ? selMer.value.split("|") : ["", "", ""];
       if (inpId) inpId.value = val[0] || "";
-      if (inpVenc) inpVenc.value = val[1] || "";
+      if (inpCod) inpCod.value = val[1] || "";
+      if (inpVenc) inpVenc.value = val[2] || "";
       if (lblElegido) {
         lblElegido.innerText = val[0]
-          ? ("Seleccionado ID: " + val[0] + (val[1] ? " | Venc: " + val[1] : " | Sin Venc."))
+          ? ("ID: " + val[0] + (val[1] ? " | Cód: " + val[1] : "") + (val[2] ? " | Venc: " + val[2] : " | Sin Venc."))
           : "";
       }
     }
@@ -3227,12 +3330,14 @@
       const selMer = document.getElementById("sel-merma-prod");
       const lblElegido = document.getElementById("lbl-prod-elegido");
       const inpId = document.getElementById("merma-id-seleccionado");
+      const inpCod = document.getElementById("merma-codigo-seleccionado");
       const inpVenc = document.getElementById("merma-venc-seleccionado");
       if (!selMer) return;
 
       if (!Array.isArray(lista) || lista.length === 0) {
         selMer.innerHTML = `<option value="">-- Sin lotes coincidentes --</option>`;
         if (inpId) inpId.value = "";
+        if (inpCod) inpCod.value = "";
         if (inpVenc) inpVenc.value = "";
         if (lblElegido) lblElegido.innerText = "No se encontraron lotes con ese filtro.";
         return;
@@ -3240,7 +3345,8 @@
 
       selMer.innerHTML = lista.map((cb, idx) => {
         const vencTxt = cb.fechaVencimiento ? ` [Venc: ${cb.fechaVencimiento}]` : " [Sin Vencimiento]";
-        return `<option value="${escHtml(cb.id)}|${escHtml(cb.fechaVencimiento || "")}" ${idx === 0 ? "selected" : ""}>${escHtml(cb.descripcion || cb.id)}${escHtml(vencTxt)} - Stock: ${Number(cb.stockActual) || 0}</option>`;
+        const codTxt = cb.codigoBarras && cb.codigoBarras !== cb.id ? ` [Cód: ${cb.codigoBarras}]` : "";
+        return `<option value="${escHtml(cb.id)}|${escHtml(cb.codigoBarras || "")}|${escHtml(cb.fechaVencimiento || "")}" ${idx === 0 ? "selected" : ""}>${escHtml(cb.descripcion || cb.id)}${escHtml(codTxt)}${escHtml(vencTxt)} - Stock: ${Number(cb.stockActual) || 0}</option>`;
       }).join("");
 
       sincronizarSeleccionMerma();
@@ -3297,6 +3403,7 @@
     async function registrarMovimientoInventarioWeb() {
       sincronizarSeleccionMerma();
       const pId = document.getElementById("merma-id-seleccionado").value;
+      const pCod = document.getElementById("merma-codigo-seleccionado").value;
       const pVenc = document.getElementById("merma-venc-seleccionado").value;
       const cant = parseFloat(document.getElementById("cant-merma").value);
       const tipoMov = document.getElementById("tipo-mov-inv").value;
@@ -3310,6 +3417,7 @@
       mostrarToastImpresion("Registrando movimiento de inventario...", "info", 0);
       const res = await enviarServidor("registrarMovimientoInventario", {
         id: pId,
+        codigoBarras: pCod,
         fechaVencimiento: pVenc,
         cantidad: cant,
         tipo: tipoMov,
@@ -3458,15 +3566,18 @@
       if (usuarioActual && usuarioActual.rol === "Espectador") return;
       const esExistente = document.getElementById("chk-id-existente").checked;
       const id = document.getElementById("p-id").value.trim();
-      const codigoBarras = document.getElementById("p-barras").value.trim() || id;
+      const codigoBarras = document.getElementById("p-barras").value.trim();
       const fechaVencimiento = document.getElementById("p-venc").value;
       const stockActual = parseFloat(document.getElementById("p-stock").value) || 0;
 
       if (!id) return alert("Ingrese o genere un ID de producto.");
+      if (esExistente && !codigoBarras && !fechaVencimiento && stockActual === 0) {
+        return alert("Ingrese un código de barras, fecha de vencimiento o stock para el ID existente.");
+      }
 
       let payload = {
         id,
-        codigoBarras,
+        codigoBarras: codigoBarras || id,
         fechaVencimiento,
         stockActual,
         esLoteExistente: esExistente,
@@ -3491,7 +3602,7 @@
         };
       }
 
-      mostrarToastImpresion("Guardando producto/lote...", "info", 0);
+      mostrarToastImpresion("Guardando producto/código/lote...", "info", 0);
       const res = await enviarServidor("registrarProducto", payload);
       if (res && res.status === "SUCCESS") {
         document.getElementById("p-barras").value = "";
@@ -3504,7 +3615,7 @@
           document.getElementById("p-precio").value = "0";
           document.getElementById("p-preciomayor").value = "0";
         }
-        mostrarToastImpresion("✅ Producto / lote guardado.", "success", 3000);
+        mostrarToastImpresion("✅ Producto / código / lote guardado.", "success", 3000);
         await cargarDatosBD(false);
       } else {
         mostrarToastImpresion("❌ Error al guardar producto.", "error", 3500);
@@ -3537,15 +3648,16 @@
 
     function descargarExcelProductos() {
       const filas = codigosBarra.map(cb => {
-        const prod = productos.find(p => String(p.id).toLowerCase() === String(cb.id).toLowerCase()) || {};
+        const prod = obtenerProductoMaestro(cb.id) || obtenerProductoMaestro(cb.codigoBarras) || {};
         return {
-          ID_Producto: cb.id,
+          ID_Producto: prod.id || cb.id,
           Codigo_Barras: cb.codigoBarras,
-          Descripcion: cb.descripcion || prod.descripcion || "",
+          Descripcion: prod.descripcion || cb.descripcion || "",
           Categoria: prod.categoria || "Otros",
           Fecha_Vencimiento: cb.fechaVencimiento || "",
           Stock_Lote: Number(cb.stockActual) || 0,
-          Precio_Venta: Number(cb.precioVenta || prod.precioVenta || 0)
+          Precio_Venta: Number(prod.precioVenta || 0),
+          Precio_Mayor: Number(prod.precioMayor || 0)
         };
       });
       const ws = XLSX.utils.json_to_sheet(filas);
@@ -3773,7 +3885,7 @@
       const esAdmin = usuarioActual && usuarioActual.rol === "Administrador";
 
       if (cortesZ.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${esAdmin ? 11 : 10}" style="text-align:center;">Sin cortes registrados aún.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${esAdmin ? 12 : 11}" style="text-align:center;">Sin cortes registrados aún.</td></tr>`;
         return;
       }
 
@@ -3790,6 +3902,7 @@
             <td><b>${escHtml(c.idCorte)}</b></td>
             <td>${escHtml(c.tipo)}</td>
             <td>${escHtml(c.fecha)}</td>
+            <td>${escHtml(c.fechaConsulta || "-")}</td>
             <td>${escHtml(c.cajero)}</td>
             <td>S/ ${Number(c.efectivo || 0).toFixed(2)}</td>
             <td>S/ ${Number(c.gastosEfectivo || 0).toFixed(2)}</td>
