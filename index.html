@@ -346,7 +346,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                 <strong>🔥 Más Vendidos</strong>
                 <label style="font-size:12px;">
-                  <input type="checkbox" id="chk-precio-mayor" onchange="recalcularPreciosCarrito(); renderCarrito();" /> Precio por Mayor
+                  <input type="checkbox" id="chk-precio-mayor" onchange="alCambiarPrecioMayor()" /> Precio por Mayor
                 </label>
               </div>
               <div id="top-products" class="quick-grid"></div>
@@ -1092,6 +1092,21 @@
       return pVenta;
     }
 
+    function esPrecioMayorActivo() {
+      const chkMayor = document.getElementById("chk-precio-mayor");
+      return Boolean(chkMayor && chkMayor.checked);
+    }
+
+    function alCambiarPrecioMayor() {
+      recalcularPreciosCarrito();
+      renderCarrito();
+      renderTopSellers();
+      const txtBuscar = document.getElementById("txt-buscar");
+      if (txtBuscar && txtBuscar.value.trim()) {
+        filtrarProductos(txtBuscar.value);
+      }
+    }
+
     function guardarCategoriasGastoLocal() {
       try {
         localStorage.setItem("pos_categorias_gasto", JSON.stringify(categoriasGastoLista));
@@ -1773,6 +1788,7 @@
           renderCobrosFijos();
           renderTopSellers();
           renderSelects();
+          recalcularPreciosCarrito();
           renderCarrito();
           break;
         case "clientes":
@@ -2230,8 +2246,7 @@
     function renderTopSellers() {
       const topContainer = document.getElementById("top-products");
       if (!topContainer) return;
-      const chkMayor = document.getElementById("chk-precio-mayor");
-      const usarMayor = chkMayor ? chkMayor.checked : false;
+      const usarMayor = esPrecioMayorActivo();
       const ordenados = [...productos]
         .sort((a, b) => (Number(b.contador) || 0) - (Number(a.contador) || 0))
         .slice(0, 6);
@@ -2251,8 +2266,7 @@
         return;
       }
       const query = normalizarTexto(txt);
-      const chkMayor = document.getElementById("chk-precio-mayor");
-      const usarMayor = chkMayor ? chkMayor.checked : false;
+      const usarMayor = esPrecioMayorActivo();
 
       const matchesCb = codigosBarra.filter(cb => {
         const prod = obtenerProductoMaestro(cb.id) || obtenerProductoMaestro(cb.codigoBarras);
@@ -2386,11 +2400,9 @@
       const stockDisp = cb ? (Number(cb.stockActual) || 0) : (prod ? (Number(prod.stockActual) || 0) : 0);
       if (stockDisp <= 0) return alert("Producto sin stock disponible.");
 
-      // Siempre tomar descripción y precios desde el producto maestro (hoja Productos)
       const descFinal = prod ? prod.descripcion : (cb ? cb.descripcion : idReal);
       const vencFinal = cb ? String(cb.fechaVencimiento || "").trim() : vencTarget;
-      const chkMayor = document.getElementById("chk-precio-mayor");
-      const usarMayor = chkMayor ? chkMayor.checked : false;
+      const usarMayor = esPrecioMayorActivo();
       const precioFinal = prod ? obtenerPrecioProducto(prod, usarMayor) : (cb ? (Number(cb.precioVenta) || 0) : 0);
 
       const item = carrito.find(i =>
@@ -2421,8 +2433,7 @@
     }
 
     function recalcularPreciosCarrito() {
-      const chkMayor = document.getElementById("chk-precio-mayor");
-      const usarMayor = chkMayor ? chkMayor.checked : false;
+      const usarMayor = esPrecioMayorActivo();
       carrito.forEach(item => {
         if (!item.esCobroFijo) {
           const prod = obtenerProductoMaestro(item.id) || obtenerProductoMaestro(item.codigoBarras);
@@ -2504,13 +2515,15 @@
     function renderCarrito() {
       const tbody = document.querySelector("#tbl-cart tbody");
       if (!tbody) return;
+      const usarMayor = esPrecioMayorActivo();
       let total = 0;
       tbody.innerHTML = carrito.map((item, idx) => {
         total += Number(item.total || 0);
         const vencSub = item.fechaVencimiento ? `<br><small style="color:#555;">Venc: ${escHtml(item.fechaVencimiento)}</small>` : "";
+        const precioSub = `<br><small style="color:#64748b;">S/ ${Number(item.precioUnitario || 0).toFixed(2)} c/u${!item.esCobroFijo && usarMayor ? " (Mayor)" : ""}</small>`;
         return `
           <tr>
-            <td>${escHtml(item.descripcion)}${vencSub}</td>
+            <td>${escHtml(item.descripcion)}${precioSub}${vencSub}</td>
             <td>
               <div class="qty-ctrl">
                 <button type="button" class="qty-btn" onclick="cambiarCantidadCarrito(${idx}, -1)">-</button>
@@ -2524,7 +2537,6 @@
       }).join("");
       document.getElementById("lbl-total").innerText = "Total: S/ " + total.toFixed(2);
       calcularVuelto();
-      renderTopSellers();
     }
 
     function alCambiarClienteVenta() {
