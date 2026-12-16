@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Minimarket POS Pro</title>
+  <title>Minimarket POS Pro v5.5</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <style>
@@ -39,8 +39,18 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    .version-badge {
+      background: #1e293b;
+      color: #38bdf8;
+      border: 1px solid #38bdf8;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 0.4px;
+    }
     .container {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 16px auto;
       padding: 0 14px 40px;
     }
@@ -58,6 +68,7 @@
       padding: 24px;
       border-radius: 10px;
       box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+      position: relative;
     }
     .nav-tabs {
       display: flex;
@@ -340,6 +351,9 @@
 
   <!-- VISTA DE INICIO DE SESIÓN -->
   <div id="login-view" class="login-box">
+    <div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
+      <span class="version-badge">v5.5</span>
+    </div>
     <h2 id="login-brand-title" style="margin-top:0; text-align:center;">Minimarket POS Pro - Login</h2>
     <div style="margin-bottom:10px;">
       <label for="log-user">Usuario</label>
@@ -370,6 +384,7 @@
         <button id="btn-config-sunat" class="btn btn-secondary btn-sm" style="display:none;" onclick="abrirConfigSunat()">⚙️ Admin / SUNAT</button>
         <button class="btn btn-info btn-sm" onclick="cargarDatosBD(true)">↻ Actualizar</button>
         <button class="btn btn-danger btn-sm" onclick="location.reload()">Salir</button>
+        <span class="version-badge" title="Versión actual del sistema">v5.5</span>
       </div>
     </header>
 
@@ -615,8 +630,14 @@
         <div class="card">
           <h3 style="margin-top:0;">Registrar Movimiento de Inventario</h3>
           <div class="form-row">
-            <div><label for="txt-buscar-merma">Filtrar Lote</label><input type="text" id="txt-buscar-merma" placeholder="Buscar producto o ID..." oninput="filtrarMerma(this.value)" /></div>
-            <div><label for="sel-merma-prod">Lote Seleccionado</label><select id="sel-merma-prod"></select></div>
+            <div>
+              <label for="txt-buscar-merma">Filtrar Lote</label>
+              <input type="text" id="txt-buscar-merma" placeholder="Buscar producto, ID o código..." oninput="filtrarMerma(this.value)" onkeyup="filtrarMerma(this.value)" />
+            </div>
+            <div>
+              <label for="sel-merma-prod">Lote Seleccionado</label>
+              <select id="sel-merma-prod" onchange="sincronizarSeleccionMerma()"></select>
+            </div>
           </div>
           <div id="lbl-prod-elegido" style="font-size:12px; color:#475569; margin-bottom:8px;"></div>
           <input type="hidden" id="merma-id-seleccionado" />
@@ -721,10 +742,10 @@
         <div class="card">
           <div class="form-row" style="justify-content:space-between;">
             <h3 style="margin:0;">Registro de Gastos</h3>
-            <div style="max-width:240px;">
+            <div style="max-width:260px;">
               <select id="filtro-gastos-vista" onchange="renderGastos()">
-                <option value="ACTIVOS_CAJA">Activos en Caja (Gastos)</option>
-                <option value="TODOS">Todos (incluye históricos G_YYYY_MM)</option>
+                <option value="ACTIVOS_CAJA">Pendientes en Caja (Gastos)</option>
+                <option value="TODOS">Todos (incluye archivados G_YYYY_MM)</option>
               </select>
             </div>
           </div>
@@ -786,8 +807,8 @@
               <label for="filtro-ventas-fecha">Filtrar por Fecha</label>
               <input type="date" id="filtro-ventas-fecha" onchange="renderHistorialVentasAdmin()" />
             </div>
-            <div style="max-width:300px;">
-              <label for="filtro-ventas-txt">Buscar ID, Cliente, Cajero o Producto</label>
+            <div style="max-width:320px;">
+              <label for="filtro-ventas-txt">Buscar ID, Producto, Cliente o Cajero</label>
               <input type="text" id="filtro-ventas-txt" placeholder="Buscar..." oninput="renderHistorialVentasAdmin()" />
             </div>
           </div>
@@ -797,8 +818,9 @@
                 <tr>
                   <th>ID Venta</th>
                   <th>Fecha</th>
+                  <th>ID Producto</th>
+                  <th>Descripción del Producto</th>
                   <th>Cliente</th>
-                  <th>Items</th>
                   <th>Total</th>
                   <th>Método</th>
                   <th>Cajero</th>
@@ -967,6 +989,7 @@
   <div id="bday-dock"></div>
 
   <script>
+    const APP_VERSION = "v5.5";
     const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbxXpMgPYWmvduihcH37oU80-tdP9qik7QaDChQeG2xZt6lcsk9A8xI5dH4XREJE_Oq1Yw/exec";
 
     const CATEGORIAS_BASE = [
@@ -1579,7 +1602,7 @@
 
     function aplicarBrandingNegocio() {
       const nombre = (sunatConfig.nombreNegocio && sunatConfig.nombreNegocio.trim()) ? sunatConfig.nombreNegocio.trim() : "Minimarket POS Pro";
-      document.title = nombre;
+      document.title = `${nombre} (${APP_VERSION})`;
       const appTitle = document.getElementById("app-brand-title");
       if (appTitle) appTitle.innerText = nombre;
       const loginTitle = document.getElementById("login-brand-title");
@@ -1717,7 +1740,7 @@
           renderProductos();
           break;
         case "inventario":
-          llenarSelectMerma(codigosBarra);
+          llenarSelectMerma(obtenerLotesCombinadosParaInventario());
           renderMovimientosInventario();
           break;
         case "gastos":
@@ -2164,7 +2187,6 @@
         normalizarTexto(cb.id).includes(query)
       );
 
-      // Si hay productos en Productos pero no en CodigosBarra, incluirlos también
       const idsYaIncluidos = new Set(matchesCb.map(c => normalizarTexto(c.id)));
       const matchesProdSinLote = productos
         .filter(p =>
@@ -3108,6 +3130,29 @@
       ).join("");
     }
 
+    function obtenerLotesCombinadosParaInventario() {
+      const baseLotes = Array.isArray(codigosBarra) ? codigosBarra.map(cb => ({
+        id: String(cb.id || "").trim(),
+        codigoBarras: String(cb.codigoBarras || cb.id || "").trim(),
+        descripcion: String(cb.descripcion || cb.id || "").trim(),
+        fechaVencimiento: String(cb.fechaVencimiento || "").trim(),
+        stockActual: Number(cb.stockActual) || 0
+      })) : [];
+
+      const idsEnLotes = new Set(baseLotes.map(l => normalizarTexto(l.id)));
+      const extrasProd = (Array.isArray(productos) ? productos : [])
+        .filter(p => p.id && !idsEnLotes.has(normalizarTexto(p.id)))
+        .map(p => ({
+          id: String(p.id || "").trim(),
+          codigoBarras: String(p.id || "").trim(),
+          descripcion: String(p.descripcion || p.id || "").trim(),
+          fechaVencimiento: "",
+          stockActual: Number(p.stockActual) || 0
+        }));
+
+      return [...baseLotes, ...extrasProd];
+    }
+
     function renderSelects() {
       const selVenta = document.getElementById("sel-cliente-venta");
       if (selVenta) {
@@ -3124,7 +3169,24 @@
       if (txtMerma && txtMerma.value.trim()) {
         filtrarMerma(txtMerma.value);
       } else {
-        llenarSelectMerma(codigosBarra);
+        llenarSelectMerma(obtenerLotesCombinadosParaInventario());
+      }
+    }
+
+    function sincronizarSeleccionMerma() {
+      const selMer = document.getElementById("sel-merma-prod");
+      const lblElegido = document.getElementById("lbl-prod-elegido");
+      const inpId = document.getElementById("merma-id-seleccionado");
+      const inpVenc = document.getElementById("merma-venc-seleccionado");
+      if (!selMer) return;
+
+      const val = selMer.value ? selMer.value.split("|") : ["", ""];
+      if (inpId) inpId.value = val[0] || "";
+      if (inpVenc) inpVenc.value = val[1] || "";
+      if (lblElegido) {
+        lblElegido.innerText = val[0]
+          ? ("Seleccionado ID: " + val[0] + (val[1] ? " | Venc: " + val[1] : " | Sin Venc."))
+          : "";
       }
     }
 
@@ -3148,29 +3210,21 @@
         return `<option value="${cb.id}|${cb.fechaVencimiento || ""}" ${idx === 0 ? "selected" : ""}>${cb.descripcion || cb.id}${vencTxt} - Stock: ${Number(cb.stockActual) || 0}</option>`;
       }).join("");
 
-      selMer.onchange = function() {
-        const val = selMer.value ? selMer.value.split("|") : ["", ""];
-        if (inpId) inpId.value = val[0] || "";
-        if (inpVenc) inpVenc.value = val[1] || "";
-        if (lblElegido) {
-          lblElegido.innerText = val[0]
-            ? ("Seleccionado ID: " + val[0] + (val[1] ? " | Venc: " + val[1] : " | Sin Venc."))
-            : "";
-        }
-      };
-      selMer.onchange();
+      sincronizarSeleccionMerma();
     }
 
     function filtrarMerma(txt) {
+      const todos = obtenerLotesCombinadosParaInventario();
       const q = normalizarTexto(txt);
       if (!q) {
-        llenarSelectMerma(codigosBarra);
+        llenarSelectMerma(todos);
         return;
       }
-      const filtrados = codigosBarra.filter(cb =>
+      const filtrados = todos.filter(cb =>
         normalizarTexto(cb.descripcion).includes(q) ||
         normalizarTexto(cb.id).includes(q) ||
-        normalizarTexto(cb.codigoBarras).includes(q)
+        normalizarTexto(cb.codigoBarras).includes(q) ||
+        normalizarTexto(cb.fechaVencimiento).includes(q)
       );
       llenarSelectMerma(filtrados);
     }
@@ -3208,6 +3262,7 @@
     }
 
     async function registrarMovimientoInventarioWeb() {
+      sincronizarSeleccionMerma();
       const pId = document.getElementById("merma-id-seleccionado").value;
       const pVenc = document.getElementById("merma-venc-seleccionado").value;
       const cant = parseFloat(document.getElementById("cant-merma").value);
@@ -3236,23 +3291,40 @@
       }
     }
 
+    function obtenerIdsYDescripcionesVenta(venta) {
+      const items = Array.isArray(venta.items) ? venta.items : [];
+      if (items.length > 0) {
+        const ids = items.map(it => String(it.id || it.idProducto || "-").trim()).filter(Boolean);
+        const descs = items.map(it => `${Number(it.cantidad || 0)}x ${String(it.descripcion || "").trim()}`).filter(Boolean);
+        return {
+          idsTexto: Array.from(new Set(ids)).join(", ") || "-",
+          descTexto: descs.join(", ") || (venta.resumenItems || "-")
+        };
+      }
+      return {
+        idsTexto: "-",
+        descTexto: venta.resumenItems || "-"
+      };
+    }
+
     function renderHistorialVentasAdmin() {
       const tbody = document.querySelector("#tbl-historial-ventas tbody");
       if (!tbody) return;
       const fechaFiltro = document.getElementById("filtro-ventas-fecha") ? document.getElementById("filtro-ventas-fecha").value : "";
-      const txtFiltro = document.getElementById("filtro-ventas-txt") ? document.getElementById("filtro-ventas-txt").value.toLowerCase().trim() : "";
+      const txtFiltro = document.getElementById("filtro-ventas-txt") ? normalizarTexto(document.getElementById("filtro-ventas-txt").value) : "";
 
       const filtradas = historialVentasLista.filter(v => {
         if (fechaFiltro && v.fechaIsoDia !== fechaFiltro) return false;
+        const infoProd = obtenerIdsYDescripcionesVenta(v);
         if (txtFiltro) {
-          const blob = `${v.idVenta} ${v.clienteNombre} ${v.cajero} ${v.metodoPago} ${v.resumenItems} ${v.estado || ""}`.toLowerCase();
+          const blob = normalizarTexto(`${v.idVenta} ${infoProd.idsTexto} ${infoProd.descTexto} ${v.clienteNombre} ${v.cajero} ${v.metodoPago} ${v.resumenItems} ${v.estado || ""}`);
           if (!blob.includes(txtFiltro)) return false;
         }
         return true;
       });
 
       if (filtradas.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;">No se encontraron ventas registradas.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;">No se encontraron ventas registradas.</td></tr>`;
         return;
       }
 
@@ -3263,6 +3335,7 @@
         const idEsc = String(v.idVenta || "").replace(/'/g, "\\'");
         const hojaEsc = String(v.hojaOrigen || "").replace(/'/g, "\\'");
         const filaNum = Number(v.rowIndex) || 0;
+        const infoProd = obtenerIdsYDescripcionesVenta(v);
 
         const btnReimp = `<button class="btn btn-info btn-sm" onclick="reimprimirVentaHistorial('${idEsc}', '${hojaEsc}', ${filaNum})">🖨️ Reimprimir</button>`;
         const btnEstadoAccion = esAnulada
@@ -3273,8 +3346,9 @@
           <tr style="${estiloFila}">
             <td style="${textoPrincipalEstilo}"><b>${v.idVenta}</b>${esAnulada ? ' <span style="font-size:10px; font-weight:bold; color:#b91c1c;">[ANULADA]</span>' : ''}</td>
             <td style="${textoPrincipalEstilo}">${v.fecha}</td>
-            <td style="${textoPrincipalEstilo}">${v.clienteNombre}</td>
-            <td style="font-size:12px; ${textoPrincipalEstilo}">${v.resumenItems}</td>
+            <td style="${textoPrincipalEstilo}"><b>${infoProd.idsTexto}</b></td>
+            <td style="font-size:12px; ${textoPrincipalEstilo}">${infoProd.descTexto}</td>
+            <td style="${textoPrincipalEstilo}"><b>${v.clienteNombre}</b></td>
             <td style="${textoPrincipalEstilo}"><b>S/ ${Number(v.total).toFixed(2)}</b></td>
             <td style="${textoPrincipalEstilo}">${v.metodoPago}</td>
             <td style="${textoPrincipalEstilo}">${v.cajero}</td>
@@ -3461,7 +3535,7 @@
       if (tipo === "CORTE_Z") {
         const msg = fechaEspecifica
           ? `¿Ejecutar Corte Z para la fecha específica ${fechaEspecifica}?`
-          : "¿Ejecutar Corte Z de cierre diario? Esto cerrará los gastos pendientes en caja.";
+          : "¿Ejecutar Corte Z de cierre diario? Esto archivará los gastos y ventas PENDIENTE a G_YYYY_MM y V_YYYY_MM.";
         if (!confirm(msg)) return;
       }
 
