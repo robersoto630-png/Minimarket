@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Minimarket POS Pro (v5.7)</title>
+  <title>Minimarket POS Pro (v5.8)</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <style>
@@ -463,7 +463,10 @@
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">📒 Directorio y Créditos</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h3 style="margin:0;">📒 Directorio, Historial Mensual (YYYYMM) y Créditos</h3>
+            <span id="lbl-mes-actual-clientes" style="font-size:12px; color:var(--muted);"></span>
+          </div>
           <div class="table-wrap">
             <table id="tbl-clientes">
               <thead>
@@ -472,6 +475,7 @@
                   <th>WhatsApp</th>
                   <th>Cumpleaños</th>
                   <th>Compras Mes</th>
+                  <th>Historial Meses (YYYYMM)</th>
                   <th>Límite</th>
                   <th>Deuda Actual</th>
                   <th>Acciones</th>
@@ -580,7 +584,10 @@
 
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <h3 style="margin:0;">📦 Catálogo de Productos</h3>
+            <div>
+              <h3 style="margin:0;">📦 Catálogo de Productos</h3>
+              <small style="color:var(--muted);">"Vendidos" refleja las unidades acumuladas registradas en el catálogo/ventas (no solo el día activo).</small>
+            </div>
             <select id="filtro-categoria" onchange="renderProductos()" style="padding:6px 10px; border:1px solid var(--border); border-radius:6px;"></select>
           </div>
           <div class="table-wrap">
@@ -968,9 +975,10 @@
       </div>
       <p id="resumen-detalle-cliente" style="background:#f8fafc; padding:8px; border-radius:6px; font-size:13px;"></p>
 
-      <div style="display:flex; gap:8px; margin-bottom:10px;">
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
         <button class="btn btn-primary btn-sm" onclick="mostrarSubTabDetalle('compras')">Compras</button>
         <button class="btn btn-secondary btn-sm" onclick="mostrarSubTabDetalle('creditos')">Movimientos de Crédito</button>
+        <button class="btn btn-info btn-sm" onclick="mostrarSubTabDetalle('mensual')">Historial Mensual (YYYYMM)</button>
       </div>
 
       <div id="subtab-detalle-compras" class="table-wrap">
@@ -1001,6 +1009,18 @@
           <tbody id="tbody-detalle-creditos"></tbody>
         </table>
       </div>
+
+      <div id="subtab-detalle-mensual" class="table-wrap" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>Periodo (YYYYMM)</th>
+              <th>Compras Acumuladas</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-detalle-mensual"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -1008,8 +1028,9 @@
 
   <script>
     const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbxXpMgPYWmvduihcH37oU80-tdP9qik7QaDChQeG2xZt6lcsk9A8xI5dH4XREJE_Oq1Yw/exec";
-    const APP_VERSION = "v5.7";
+    const APP_VERSION = "v5.8";
     const CLAVE_COLA_OFFLINE = "pos_cola_ventas_pendientes_v1";
+    const CLAVE_HISTORIAL_MENSUAL_CLI = "pos_clientes_historial_mensual_v1";
     const CATEGORIAS_BASE = ["Abarrotes", "Bebidas", "Lácteos", "Limpieza", "Snacks", "Golosinas", "Cuidado Personal", "Otros"];
     const CATEGORIAS_GASTO_BASE = ["Servicios", "Mercadería", "Limpieza", "Mantenimiento", "Transporte", "Personal", "Otros"];
 
@@ -1037,6 +1058,127 @@
     let html5QrCode = null;
     let camaraActiva = false;
     let cumpleanosDescartados = new Set();
+
+    // Estructura: { [nombreNormalizado]: { [YYYYMM]: montoNumber } }
+    let historialMensualClientesLocal = {};
+    try {
+      const savedHistCli = localStorage.getItem(CLAVE_HISTORIAL_MENSUAL_CLI);
+      if (savedHistCli) historialMensualClientesLocal = JSON.parse(savedHistCli) || {};
+    } catch (e) {}
+
+    function guardarHistorialMensualClientesLocal() {
+      try {
+        localStorage.setItem(CLAVE_HISTORIAL_MENSUAL_CLI, JSON.stringify(historialMensualClientesLocal));
+      } catch (e) {}
+    }
+
+    function obtenerYYYYMMDesdeFecha(fechaInput) {
+      if (fechaInput instanceof Date && !isNaN(fechaInput.getTime())) {
+        const y = fechaInput.getFullYear();
+        const m = String(fechaInput.getMonth() + 1).padStart(2, "0");
+        return `${y}${m}`;
+      }
+      const str = String(fechaInput || "").trim();
+      const matchIso = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (matchIso) {
+        return `${matchIso[1]}${String(matchIso[2]).padStart(2, "0")}`;
+      }
+      const matchLat = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (matchLat) {
+        return `${matchLat[3]}${String(matchLat[2]).padStart(2, "0")}`;
+      }
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`;
+      }
+      const ahora = new Date();
+      return `${ahora.getFullYear()}${String(ahora.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function normalizarObjetoMensual(rawObj) {
+      const out = {};
+      if (!rawObj || typeof rawObj !== "object") return out;
+      Object.keys(rawObj).forEach(k => {
+        const keyClean = String(k || "").replace(/[^\d]/g, "");
+        if (/^\d{6}$/.test(keyClean)) {
+          const val = Number(rawObj[k]) || 0;
+          if (val !== 0) out[keyClean] = Number(val.toFixed(2));
+        }
+      });
+      return out;
+    }
+
+    function sincronizarYArchivarHistorialMensualClientes(fechaVentaReferencia = new Date(), ventaPayload = null) {
+      const yyyymmVenta = obtenerYYYYMMDesdeFecha(fechaVentaReferencia);
+      const yyyymmActual = obtenerYYYYMMDesdeFecha(new Date());
+      let huboCambio = false;
+
+      clientes.forEach(cli => {
+        const claveCli = normalizarTexto(cli.nombre);
+        if (!claveCli) return;
+
+        const mapaBackend = normalizarObjetoMensual(cli.historialMensual || cli.comprasPorMes || {});
+        const mapaLocal = normalizarObjetoMensual(historialMensualClientesLocal[claveCli] || {});
+        const combinado = { ...mapaLocal, ...mapaBackend };
+
+        const comprasMesActualCli = Number(cli.comprasMesActual || 0);
+        const mesRegistradoCli = String(cli.mesComprasActual || cli.yyyymmActual || "").replace(/[^\d]/g, "");
+
+        // Si el cliente tiene un mes previo guardado en comprasMesActual distinto al mes de la venta o mes actual, archivar en su cabecera YYYYMM
+        if (comprasMesActualCli > 0) {
+          if (/^\d{6}$/.test(mesRegistradoCli) && mesRegistradoCli !== yyyymmVenta) {
+            combinado[mesRegistradoCli] = Number(((combinado[mesRegistradoCli] || 0) + comprasMesActualCli).toFixed(2));
+            cli.comprasMesActual = 0;
+            huboCambio = true;
+          } else if (!mesRegistradoCli && Object.keys(combinado).length > 0 && !combinado[yyyymmVenta]) {
+            const mesesOrdenados = Object.keys(combinado).sort();
+            const ultimoMes = mesesOrdenados[mesesOrdenados.length - 1];
+            if (ultimoMes && ultimoMes !== yyyymmVenta) {
+              combinado[ultimoMes] = Number(((combinado[ultimoMes] || 0) + comprasMesActualCli).toFixed(2));
+              cli.comprasMesActual = 0;
+              huboCambio = true;
+            }
+          }
+        }
+
+        // Si viene una venta nueva en un mes distinto al mes actual del sistema o acumula compras
+        if (ventaPayload && ventaPayload.esClienteRecurrente && normalizarTexto(ventaPayload.clienteNombre) === claveCli) {
+          const montoVta = Number(ventaPayload.total || 0);
+          if (montoVta > 0) {
+            if (yyyymmVenta !== yyyymmActual) {
+              combinado[yyyymmVenta] = Number(((combinado[yyyymmVenta] || 0) + montoVta).toFixed(2));
+              huboCambio = true;
+            } else {
+              cli.comprasMesActual = Number((Number(cli.comprasMesActual || 0) + montoVta).toFixed(2));
+              combinado[yyyymmActual] = Number(cli.comprasMesActual.toFixed(2));
+              huboCambio = true;
+            }
+          }
+        }
+
+        if (Number(cli.comprasMesActual || 0) > 0) {
+          combinado[yyyymmActual] = Number(Number(cli.comprasMesActual).toFixed(2));
+        }
+
+        cli.historialMensual = combinado;
+        historialMensualClientesLocal[claveCli] = combinado;
+      });
+
+      if (huboCambio) {
+        guardarHistorialMensualClientesLocal();
+      }
+      return { yyyymmVenta, yyyymmActual, huboCambio };
+    }
+
+    function formatearHistorialMensualCorto(cli) {
+      const hist = normalizarObjetoMensual(cli.historialMensual || {});
+      const keys = Object.keys(hist).sort().reverse();
+      if (keys.length === 0) {
+        const actual = Number(cli.comprasMesActual || 0);
+        return actual > 0 ? `${obtenerYYYYMMDesdeFecha(new Date())}: S/ ${actual.toFixed(2)}` : `<span style="color:var(--muted);">Sin historial</span>`;
+      }
+      return keys.slice(0, 4).map(ym => `<div><b>${escHtml(ym)}:</b> S/ ${Number(hist[ym] || 0).toFixed(2)}</div>`).join("");
+    }
 
     let sunatConfig = {
       nombreNegocio: "Minimarket POS Pro",
@@ -1735,7 +1877,15 @@
         if (data && data.status === "SUCCESS") {
           productos = data.productos || [];
           codigosBarra = data.codigosBarra || [];
-          clientes = data.clientes || [];
+          clientes = (data.clientes || []).map(c => ({
+            ...c,
+            comprasMesActual: Number(c.comprasMesActual ?? c.compras_mes ?? 0) || 0,
+            deudaActual: Number(c.deudaActual ?? c.deuda_actual ?? 0) || 0,
+            limiteCredito: Number(c.limiteCredito ?? c.limite_credito ?? 0) || 0,
+            historialMensual: normalizarObjetoMensual(c.historialMensual || c.comprasPorMes || {})
+          }));
+          sincronizarYArchivarHistorialMensualClientes(new Date(), null);
+
           cobrosFijos = data.cobrosFijos || [];
           gastosLista = data.gastos || [];
           cortesZ = data.cortes || [];
@@ -2614,6 +2764,7 @@
         idVenta: idVentaUnico,
         fechaIso: ahora.toISOString(),
         fechaTexto: ahora.toLocaleString(),
+        yyyymmVenta: obtenerYYYYMMDesdeFecha(ahora),
         items: JSON.parse(JSON.stringify(carrito)),
         total: totalVenta,
         cajero: usuarioActual.usuario,
@@ -2645,6 +2796,7 @@
         colaVentasPendientes.push(payload);
         guardarColaOffline();
         descontarStockLocalTemporal(payload.items);
+        sincronizarYArchivarHistorialMensualClientes(ahora, payload);
       }
 
       ultimaVentaRegistrada = {
@@ -3150,7 +3302,13 @@
     function renderClientes() {
       const tbody = document.querySelector("#tbl-clientes tbody");
       if (!tbody) return;
+      const lblMes = document.getElementById("lbl-mes-actual-clientes");
+      const yyyymmAct = obtenerYYYYMMDesdeFecha(new Date());
+      if (lblMes) lblMes.innerText = `Periodo actual: ${yyyymmAct} (al cambiar de mes se archiva en cabecera YYYYMM)`;
+
       const esEspectador = usuarioActual && usuarioActual.rol === "Espectador";
+      const esAdmin = usuarioActual && usuarioActual.rol === "Administrador";
+
       tbody.innerHTML = clientes.map(c => {
         const nomJs = escJs(c.nombre);
         const prefijo = obtenerPrefijoCliente(c.nombre);
@@ -3159,6 +3317,9 @@
         const btnWaTotal = `<button class="btn btn-wa btn-sm" onclick="enviarWhatsAppDeudaTotal('${nomJs}')" title="Enviar deuda total por WhatsApp">📲 Deuda Total</button>`;
         const btnWaDetalle = `<button class="btn btn-wa-dark btn-sm" onclick="enviarWhatsAppDetalleDeuda('${nomJs}')" title="Enviar compras por fecha, valor y total por WhatsApp">🧾 Detalle Deuda</button>`;
         const btnPrefijo = `<button type="button" class="btn-prefix" onclick="cambiarPrefijoCliente('${nomJs}')" title="Cambiar código de país para WhatsApp">🌐 ${escHtml(prefijo)}</button>`;
+        const btnEliminarCli = (!esEspectador && (esAdmin || (usuarioActual && usuarioActual.rol === "Usuario")))
+          ? `<button class="btn btn-danger btn-sm" onclick="eliminarCliente('${nomJs}')" title="Eliminar cliente">🗑️ Eliminar</button>`
+          : "";
 
         return `
           <tr>
@@ -3166,11 +3327,34 @@
             <td>${btnPrefijo} <span>${escHtml(c.telefono || "-")}</span></td>
             <td>${escHtml(c.cumpleanos || "-")}</td>
             <td><b>S/ ${Number(c.comprasMesActual || 0).toFixed(2)}</b></td>
+            <td style="font-size:12px;">${formatearHistorialMensualCorto(c)}</td>
             <td>S/ ${Number(c.limiteCredito || 0).toFixed(2)}</td>
             <td style="color:${c.deudaActual > 0 ? "#dc3545" : "#28a745"}; font-weight:bold;">S/ ${Number(c.deudaActual || 0).toFixed(2)}</td>
-            <td><div class="acciones-cli">${btnAbono}${btnDetalle}${btnWaTotal}${btnWaDetalle}</div></td>
+            <td><div class="acciones-cli">${btnAbono}${btnDetalle}${btnWaTotal}${btnWaDetalle}${btnEliminarCli}</div></td>
           </tr>`;
       }).join("");
+    }
+
+    async function eliminarCliente(nombreCliente) {
+      if (!usuarioActual || usuarioActual.rol === "Espectador") return alert("No tienes permisos para eliminar clientes.");
+      const cli = clientes.find(c => c.nombre === nombreCliente);
+      if (cli && Number(cli.deudaActual || 0) > 0) {
+        return alert(`No se puede eliminar a "${nombreCliente}" porque tiene una deuda pendiente de S/ ${Number(cli.deudaActual).toFixed(2)}.`);
+      }
+      if (!confirm(`¿Seguro que deseas eliminar al cliente "${nombreCliente}" del directorio?`)) return;
+
+      mostrarToastImpresion(`Eliminando cliente ${nombreCliente}...`, "info", 0);
+      const res = await enviarServidor("eliminarCliente", { nombre: nombreCliente });
+      if (res && res.status === "SUCCESS") {
+        clientes = clientes.filter(c => normalizarTexto(c.nombre) !== normalizarTexto(nombreCliente));
+        delete historialMensualClientesLocal[normalizarTexto(nombreCliente)];
+        guardarHistorialMensualClientesLocal();
+        mostrarToastImpresion(`✅ Cliente "${nombreCliente}" eliminado.`, "success", 3000);
+        await cargarDatosBD(false);
+      } else {
+        mostrarToastImpresion("❌ Error al eliminar cliente.", "error", 3500);
+        alert("Error: " + (res && res.message ? res.message : "No se pudo eliminar el cliente."));
+      }
     }
 
     async function verDetalleCliente(nombreCliente) {
@@ -3184,6 +3368,7 @@
         : "";
       document.getElementById("tbody-detalle-compras").innerHTML = `<tr><td colspan="6" style="text-align:center;">Cargando historial desde Google Sheets...</td></tr>`;
       document.getElementById("tbody-detalle-creditos").innerHTML = "";
+      document.getElementById("tbody-detalle-mensual").innerHTML = "";
       document.getElementById("modal-detalle-cliente").style.display = "block";
       mostrarSubTabDetalle("compras");
 
@@ -3220,6 +3405,22 @@
                 </tr>`;
             }).join("");
           }
+
+          const mapaUnidoMes = {
+            ...normalizarObjetoMensual(cli ? cli.historialMensual : {}),
+            ...normalizarObjetoMensual(data.historialMensual || {})
+          };
+          const periodos = Object.keys(mapaUnidoMes).sort().reverse();
+          const tbMensual = document.getElementById("tbody-detalle-mensual");
+          if (periodos.length === 0) {
+            tbMensual.innerHTML = `<tr><td colspan="2" style="text-align:center;">Sin historial mensual (YYYYMM) registrado aún.</td></tr>`;
+          } else {
+            tbMensual.innerHTML = periodos.map(ym => `
+              <tr>
+                <td><b>${escHtml(ym)}</b></td>
+                <td><b>S/ ${Number(mapaUnidoMes[ym] || 0).toFixed(2)}</b></td>
+              </tr>`).join("");
+          }
         }
       } catch (e) {
         document.getElementById("tbody-detalle-compras").innerHTML = `<tr><td colspan="6" style="color:red;">Error al consultar historial: ${escHtml(e.message)}</td></tr>`;
@@ -3229,6 +3430,7 @@
     function mostrarSubTabDetalle(cual) {
       document.getElementById("subtab-detalle-compras").style.display = (cual === "compras") ? "block" : "none";
       document.getElementById("subtab-detalle-creditos").style.display = (cual === "creditos") ? "block" : "none";
+      document.getElementById("subtab-detalle-mensual").style.display = (cual === "mensual") ? "block" : "none";
     }
 
     function cerrarDetalleCliente() {
@@ -3771,7 +3973,7 @@
           ? `<button class="btn btn-success btn-sm" onclick="reactivarVentaAdmin('${idJs}', '${hojaJs}', ${rowIdx})">↩️ Reactivar</button>`
           : `<button class="btn btn-danger btn-sm" onclick="anularVentaAdmin('${idJs}', '${hojaJs}', ${rowIdx})">🚫 Anular</button>`;
 
-        const btnTicket = `<button class="btn btn-info btn-sm" onclick="reimprimirVentaHistorial(${idx})">🖨️</button>`;
+        const btnTicket = `<button class="btn btn-info btn-sm" onclick="reimprimirVentaHistorial(${idx})" title="Imprimir todos los productos con este ID Venta">🖨️</button>`;
 
         return `
           <tr ${estiloFila}>
@@ -3789,26 +3991,93 @@
       }).join("");
     }
 
+    function construirItemsDeVenta(registro) {
+      if (!registro) return [];
+      if (Array.isArray(registro.items) && registro.items.length > 0) {
+        return registro.items.map(it => {
+          const cant = Number(it.cantidad) || 1;
+          const pUnit = Number(it.precioUnitario ?? (Number(it.total || 0) / cant)) || 0;
+          const sub = Number(it.total ?? (cant * pUnit)) || 0;
+          return {
+            id: it.id || it.idProducto || "",
+            descripcion: it.descripcion || "Producto",
+            cantidad: cant,
+            precioUnitario: pUnit,
+            total: sub
+          };
+        });
+      }
+
+      const idsArr = String(registro.idsProductos || "").split(",").map(s => s.trim()).filter(Boolean);
+      const descsArr = String(registro.descripcionesProductos || registro.resumenItems || "").split(",").map(s => s.trim()).filter(Boolean);
+
+      if (descsArr.length > 1) {
+        return descsArr.map((parte, i) => {
+          const matchCant = parte.match(/^(\d+(?:\.\d+)?)\s*x\s*(.+)$/i);
+          const cant = matchCant ? parseFloat(matchCant[1]) : 1;
+          const descClean = matchCant ? matchCant[2].trim() : parte;
+          return {
+            id: idsArr[i] || "",
+            descripcion: descClean,
+            cantidad: cant,
+            precioUnitario: 0,
+            total: 0
+          };
+        });
+      }
+
+      return [{
+        id: registro.idsProductos || "",
+        descripcion: registro.descripcionesProductos || registro.resumenItems || "Venta",
+        cantidad: 1,
+        precioUnitario: Number(registro.total || 0),
+        total: Number(registro.total || 0)
+      }];
+    }
+
     function reimprimirVentaHistorial(idx) {
-      const v = historialVentasLista[idx];
-      if (!v) return;
+      const base = historialVentasLista[idx];
+      if (!base) return;
+
+      const targetId = String(base.idVenta || "").trim();
+      const coincidencias = targetId
+        ? historialVentasLista.filter(v =>
+            String(v.idVenta || "").trim() === targetId &&
+            String(v.estado || "ACTIVA").toUpperCase() !== "ANULADA"
+          )
+        : [base];
+
+      const grupoVentas = coincidencias.length > 0 ? coincidencias : [base];
+      const itemsConsolidados = [];
+      let totalConsolidado = 0;
+      let montoPagadoConsolidado = 0;
+      let vueltoConsolidado = 0;
+
+      grupoVentas.forEach(reg => {
+        const itemsReg = construirItemsDeVenta(reg);
+        const subtotalReg = Number(reg.total || 0);
+        if (itemsReg.length === 1 && Number(itemsReg[0].total || 0) === 0 && subtotalReg > 0) {
+          const c = Number(itemsReg[0].cantidad || 1) || 1;
+          itemsReg[0].total = subtotalReg;
+          itemsReg[0].precioUnitario = Number((subtotalReg / c).toFixed(2));
+        }
+        itemsConsolidados.push(...itemsReg);
+        totalConsolidado += subtotalReg;
+        montoPagadoConsolidado += Number(reg.montoPagado || reg.total || 0);
+        vueltoConsolidado += Number(reg.vuelto || 0);
+      });
+
       ultimaVentaRegistrada = {
-        idVenta: v.idVenta,
-        items: Array.isArray(v.items) && v.items.length > 0 ? v.items : [{
-          id: v.idsProductos || "",
-          descripcion: v.descripcionesProductos || v.resumenItems || "Venta",
-          cantidad: 1,
-          precioUnitario: Number(v.total || 0),
-          total: Number(v.total || 0)
-        }],
-        total: Number(v.total || 0),
-        montoPagado: Number(v.montoPagado || v.total || 0),
-        vuelto: Number(v.vuelto || 0),
-        cajero: v.cajero || usuarioActual.usuario,
-        metodoPago: v.metodoPago || "Efectivo",
-        clienteNombre: v.clienteNombre || "Cliente de Paso",
-        clienteDni: v.clienteDni || "",
-        fecha: v.fecha || ""
+        idVenta: base.idVenta,
+        items: itemsConsolidados,
+        total: totalConsolidado,
+        montoPagado: montoPagadoConsolidado > 0 ? montoPagadoConsolidado : totalConsolidado,
+        vuelto: vueltoConsolidado,
+        cajero: base.cajero || usuarioActual.usuario,
+        metodoPago: base.metodoPago || "Efectivo",
+        clienteNombre: base.clienteNombre || "Cliente de Paso",
+        clienteDni: base.clienteDni || "",
+        fecha: base.fecha || ""
       };
       imprimirUltimoComprobante();
     }
