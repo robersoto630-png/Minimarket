@@ -1419,6 +1419,81 @@
       }
     }
 
+    // === PARCHE INDEXEDDB + COBRO INSTANTÁNEO EN SEGUNDO PLANO ===
+    const POS_IDB_NAME = "pos_idb_cola_v1";
+    const POS_IDB_STORE = "cola_ventas";
+    let posIdbPromise = null;
+    let timerSyncColaBg = null;
+
+    function abrirPosIDB() {
+      if (posIdbPromise) return posIdbPromise;
+      posIdbPromise = new Promise((resolve) => {
+        if (!("indexedDB" in window)) return resolve(null);
+        try {
+          const req = indexedDB.open(POS_IDB_NAME, 1);
+          req.onupgradeneeded = (ev) => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(POS_IDB_STORE)) {
+              const store = db.createObjectStore(POS_IDB_STORE, { keyPath: "idVenta" });
+              store.createIndex("fechaIso", "fechaIso", { unique: false });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+      return posIdbPromise;
+    }
+
+    async function idbGuardarVentaCola(payload) {
+      const db = await abrirPosIDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(POS_IDB_STORE, "readwrite");
+          tx.objectStore(POS_IDB_STORE).put(payload);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    }
+
+    async function idbReemplazarCola(lista) {
+      const db = await abrirPosIDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(POS_IDB_STORE, "readwrite");
+          const store = tx.objectStore(POS_IDB_STORE);
+          store.clear();
+          (lista || []).forEach(v => store.put(v));
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    }
+
+    async function idbLeerCola() {
+      const db = await abrirPosIDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(POS_IDB_STORE, "readonly");
+          const req = tx.objectStore(POS_IDB_STORE).getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
     function cargarColaOffline() {
       try {
         const raw = localStorage.getItem(CLAVE_COLA_OFFLINE);
@@ -1427,13 +1502,64 @@
         colaVentasPendientes = [];
       }
       actualizarBadgeColaOffline();
+
+      idbLeerCola().then((idbItems) => {
+        if (Array.isArray(idbItems)) {
+          if (idbItems.length > 0) {
+            const mapa = new Map();
+            idbItems.forEach(v => { if (v && v.idVenta) mapa.set(String(v.idVenta), v); });
+            (colaVentasPendientes || []).forEach(v => {
+              if (v && v.idVenta && !mapa.has(String(v.idVenta))) mapa.set(String(v.idVenta), v);
+            });
+            colaVentasPendientes = Array.from(mapa.values());
+            idbReemplazarCola(colaVentasPendientes);
+          } else if (colaVentasPendientes.length > 0) {
+            idbReemplazarCola(colaVentasPendientes);
+          }
+          actualizarBadgeColaOffline();
+        }
+      });
     }
 
     function guardarColaOffline() {
       try {
         localStorage.setItem(CLAVE_COLA_OFFLINE, JSON.stringify(colaVentasPendientes));
       } catch (e) {}
+      idbReemplazarCola(colaVentasPendientes);
       actualizarBadgeColaOffline();
+    }
+
+    function iniciarWorkerColaOffline() {
+      if (timerSyncColaBg) clearInterval(timerSyncColaBg);
+      timerSyncColaBg = setInterval(() => {
+        if (usuarioActual && colaVentasPendientes.length > 0 && !sincronizandoCola) {
+          sincronizarColaOffline(false);
+        }
+      }, 25000);
+    }
+
+    async function enviarVentaEnSegundoPlano(payload) {
+      await idbGuardarVentaCola(payload);
+      actualizarBadgeColaOffline();
+      try {
+        const res = await enviarServidorConTimeout("registrarVenta", payload, 12000);
+        if (res && res.status === "SUCCESS") {
+          const idFinal = res.idVenta || payload.idVenta;
+          colaVentasPendientes = colaVentasPendientes.filter(v => String(v.idVenta) !== String(payload.idVenta) && String(v.idVenta) !== String(idFinal));
+          guardarColaOffline();
+          mostrarToastImpresion(`✅ Venta ${idFinal} sincronizada con la nube.`, "success", 2500);
+          return true;
+        }
+        throw new Error(res && res.message ? res.message : "Respuesta incompleta del servidor");
+      } catch (err) {
+        payload.ultimoError = err.message || "Baja señal";
+        payload.intentos = Number(payload.intentos || 0) + 1;
+        if (!colaVentasPendientes.some(v => String(v.idVenta) === String(payload.idVenta))) {
+          colaVentasPendientes.push(payload);
+        }
+        guardarColaOffline();
+        return false;
+      }
     }
 
     function actualizarBadgeColaOffline() {
@@ -1500,6 +1626,7 @@
     });
 
     cargarColaOffline();
+    iniciarWorkerColaOffline();
     cargarCategoriasGastoLocal();
 
     function esHojaPrincipalVentas(hojaOrigen) {
@@ -2881,7 +3008,9 @@
         clienteDni: dniClienteVenta,
         esClienteRecurrente: esRecurrente,
         montoPagado,
-        vuelto: vueltoCalculado
+        vuelto: vueltoCalculado,
+        intentos: 0,
+        encoladoEn: ahora.toISOString()
       };
 
       const btnCobrar = document.getElementById("btn-cobrar");
@@ -2889,23 +3018,11 @@
       btnCobrar.disabled = true;
       btnCobrar.innerText = "⏳ Procesando venta...";
 
-      let guardadoEnNube = false;
-      try {
-        if (!navigator.onLine) throw new Error("Sin conexión a internet");
-        const res = await enviarServidorConTimeout("registrarVenta", payload, 12000);
-        if (res && res.status === "SUCCESS") {
-          guardadoEnNube = true;
-          payload.idVenta = res.idVenta || idVentaUnico;
-        } else {
-          throw new Error(res && res.message ? res.message : "Respuesta incompleta del servidor");
-        }
-      } catch (err) {
-        payload.ultimoError = err.message || "Baja señal";
-        colaVentasPendientes.push(payload);
-        guardarColaOffline();
-        descontarStockLocalTemporal(payload.items);
-        sincronizarYArchivarHistorialMensualClientes(ahora, payload);
-      }
+      // Cobro instantáneo: descontar stock local, actualizar historial y encolar en IndexedDB
+      descontarStockLocalTemporal(payload.items);
+      sincronizarYArchivarHistorialMensualClientes(ahora, payload);
+      colaVentasPendientes.push(payload);
+      guardarColaOffline();
 
       ultimaVentaRegistrada = {
         idVenta: payload.idVenta,
@@ -2930,17 +3047,20 @@
       btnCobrar.innerText = "Cobrar Venta";
       procesandoVentaLock = false;
 
-      if (guardadoEnNube) {
-        alert(`¡Venta registrada con éxito!\nCliente: ${nombreClienteVenta}\nTotal: S/ ${totalVenta.toFixed(2)} | Pagó: S/ ${montoPagado.toFixed(2)} | Vuelto: S/ ${vueltoCalculado.toFixed(2)}`);
-        if (confirm("¿Deseas imprimir el comprobante electrónico de esta venta ahora?")) {
-          imprimirUltimoComprobante();
+      // Envío en segundo plano sin bloquear la caja
+      enviarVentaEnSegundoPlano(payload).then((ok) => {
+        if (ok && colaVentasPendientes.length === 0 && !sincronizandoCola) {
+          cargarDatosBD(false);
         }
-        await cargarDatosBD(false);
-      } else {
-        alert(`⚠️ Señal baja o sin internet.\nLa venta (${payload.idVenta}) se guardó en CACHÉ LOCAL (${colaVentasPendientes.length} pendiente(s)) y se regularizará automáticamente al recuperar señal.\n\nTotal: S/ ${totalVenta.toFixed(2)} | Vuelto: S/ ${vueltoCalculado.toFixed(2)}`);
-        if (confirm("¿Deseas imprimir el comprobante de esta venta ahora?")) {
-          imprimirUltimoComprobante();
-        }
+      });
+
+      alert(`¡Venta cobrada al instante!
+Cliente: ${nombreClienteVenta}
+Total: S/ ${totalVenta.toFixed(2)} | Pagó: S/ ${montoPagado.toFixed(2)} | Vuelto: S/ ${vueltoCalculado.toFixed(2)}
+
+Sincronización en segundo plano activa (respaldo IndexedDB).`);
+      if (confirm("¿Deseas imprimir el comprobante electrónico de esta venta ahora?")) {
+        imprimirUltimoComprobante();
       }
     }
 
